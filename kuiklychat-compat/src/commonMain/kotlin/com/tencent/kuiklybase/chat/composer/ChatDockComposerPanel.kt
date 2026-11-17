@@ -6,7 +6,6 @@ import com.tencent.kuikly.core.base.BoxShadow
 import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewContainer
 import com.tencent.kuikly.core.base.attr.AccessibilityRole
-import com.tencent.kuikly.core.directives.vbind
 import com.tencent.kuikly.core.directives.vif
 import com.tencent.kuikly.core.layout.FlexAlign
 import com.tencent.kuikly.core.layout.FlexDirection
@@ -15,6 +14,7 @@ import com.tencent.kuikly.core.views.Text
 import com.tencent.kuikly.core.views.TextArea
 import com.tencent.kuikly.core.views.TextAreaEvent
 import com.tencent.kuikly.core.views.View
+import com.tencent.kuikly.core.directives.vbind
 internal fun ChatDockComposerView.renderDock(container: ViewContainer<*, *>) {
     val ctx = this
     container.View {
@@ -70,12 +70,12 @@ private fun ChatDockComposerView.attachmentPreviews(container: ViewContainer<*, 
 
 private fun ChatDockComposerView.composerField(container: ViewContainer<*, *>) {
     val ctx = this
+    val theme = ctx.dockAttr().config.theme
     container.TextArea {
         ref {
             ctx.textAreaRef = it
         }
         attr {
-            val theme = ctx.dockAttr().config.theme
             // Leave height/lines unset so TextArea's shadow measures actual glyphs and wrapping.
             flex(1f)
             marginLeft(8f)
@@ -85,11 +85,35 @@ private fun ChatDockComposerView.composerField(container: ViewContainer<*, *>) {
             fontSize(theme.fontSize)
             lineHeight(composerInputLineHeight(theme.fontSize))
             color(Color(theme.incomingTextColor))
-            placeholder(ctx.dockAttr().config.placeholder)
+            placeholder(
+                if (ctx.dockAttr().config.centerSingleLinePlaceholder) {
+                    ""
+                } else {
+                    ctx.dockAttr().config.placeholder
+                },
+            )
             placeholderColor(Color(theme.placeholderColor))
             returnKeyTypeSend()
         }
         event { ctx.bindComposerEvents(this) }
+    }
+    if (ctx.dockAttr().config.centerSingleLinePlaceholder) {
+        container.vif({ ctx.dockAttr().draftText.isBlank() && ctx.dockAttr().previewCount <= 0 }) {
+            Text {
+                attr {
+                    positionAbsolute()
+                    left(60f)
+                    right(60f)
+                    top(DOCK_VERTICAL_PADDING)
+                    bottom(DOCK_VERTICAL_PADDING)
+                    text(ctx.dockAttr().config.placeholder)
+                    fontSize(theme.fontSize)
+                    color(Color(theme.placeholderColor))
+                    textAlignCenter()
+                    touchEnable(false)
+                }
+            }
+        }
     }
 }
 

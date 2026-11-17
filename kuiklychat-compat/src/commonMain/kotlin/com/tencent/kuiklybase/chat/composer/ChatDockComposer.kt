@@ -58,6 +58,8 @@ public class ChatDockComposerConfig {
     public var onKeyboardHeightChange: (height: Float) -> Unit = {}
     /** Lets the host own composer placement while ChatUI owns the input field. */
     public var useInternalKeyboardLift: Boolean = true
+    /** Draws the placeholder as a centered overlay instead of native TextArea gravity. */
+    public var centerSingleLinePlaceholder: Boolean = false
 }
 
 public fun ViewContainer<*, *>.ChatDockComposer(
