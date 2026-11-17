@@ -56,6 +56,8 @@ public class ChatDockComposerConfig {
     public var onPickAttachments: ((remaining: Int, accept: (List<MessagePart.Attachment>) -> Unit) -> Unit)? = null
     public var onPreviewAttachment: (String) -> Unit = {}
     public var onKeyboardHeightChange: (height: Float) -> Unit = {}
+    /** Lets the host own composer placement while ChatUI owns the input field. */
+    public var useInternalKeyboardLift: Boolean = true
 }
 
 public fun ViewContainer<*, *>.ChatDockComposer(
@@ -121,7 +123,11 @@ internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeE
                 marginLeft(16f)
                 marginRight(16f)
                 marginBottom(
-                    composerDockBottom(ctx.attr.keyboardHeight, ctx.attr.config.safeAreaBottom),
+                    if (ctx.attr.config.useInternalKeyboardLift) {
+                        composerDockBottom(ctx.attr.keyboardHeight, ctx.attr.config.safeAreaBottom)
+                    } else {
+                        DOCK_BOTTOM_GAP
+                    },
                 )
             }
             ctx.renderDock(this)

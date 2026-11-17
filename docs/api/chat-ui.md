@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.0.8` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.0.9` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.0.8-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.0.8-2.1.21`. HarmonyOS uses `1.0.8-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.0.9-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.0.9-2.1.21`. HarmonyOS uses `1.0.9-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -198,6 +198,7 @@ Bottom input used inside `ChatControllerSession`. Hosts can also place it themse
 | `maxTextLength` | config | `Int?` | no | Maximum draft characters; values are safely trimmed. |
 | `autofocus` | config | `Boolean` | no | Requests composer focus on first render (Compose). |
 | `onKeyboardHeightChange` | config | `(Float) -> Unit` | no | Receives keyboard height changes. |
+| `useInternalKeyboardLift` | config | `Boolean` | no | Default `true`; set `false` when the host positions the dock itself. |
 
 ```kotlin
 ChatDockComposer {
