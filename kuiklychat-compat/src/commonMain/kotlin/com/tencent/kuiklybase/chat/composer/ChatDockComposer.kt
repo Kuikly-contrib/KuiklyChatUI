@@ -44,6 +44,7 @@ public class ChatDockComposerConfig {
     public var attachmentPicker: LlmAttachmentPicker? = null
     public var sending: () -> Boolean = { false }
     public var draftText: () -> String = { "" }
+    public var onDraftTextChange: (String) -> Unit = {}
     public var onSend: (text: String, attachments: List<MessagePart.Attachment>) -> Boolean = { _, _ -> false }
     public var onStop: () -> Unit = {}
     public var attachmentTitle: String = "添加附件"
@@ -130,6 +131,7 @@ internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeE
     internal fun updateDraft(text: String) {
         val safeText = attr.config.maxTextLength?.let { text.take(it) } ?: text
         attr.draftText = safeText
+        attr.config.onDraftTextChange(safeText)
     }
 
     internal fun onFocusChanged(focused: Boolean) {

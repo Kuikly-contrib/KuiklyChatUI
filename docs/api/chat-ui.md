@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.0.7` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.0.8` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.0.7-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.0.7-2.1.21`. HarmonyOS uses `1.0.7-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.0.8-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.0.8-2.1.21`. HarmonyOS uses `1.0.8-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -188,6 +188,8 @@ Bottom input used inside `ChatControllerSession`. Hosts can also place it themse
 | `attachmentSource` | config | `LlmAttachmentSource` | no | Default `PHOTO_LIBRARY`. |
 | `attachmentPicker` | config | `LlmAttachmentPicker?` | no | Host-owned picker; enables the add button. |
 | `sending` | config | `() -> Boolean` | no | Return an observable-backed value so the button switches to stop. |
+| `draftText` | config | `() -> String` | no | Supplies the text used when the send button is pressed. |
+| `onDraftTextChange` | config | `(String) -> Unit` | no | Receives input edits; pair with `ChatController.setDraft()` for a host-owned draft. |
 | `onSend` | config | `(String, List<MessagePart.Attachment>) -> Boolean` | no | Return whether the send was accepted. |
 | `onStop` | config | `() -> Unit` | no | Stop control. |
 | `attachmentTitle` / `cameraLabel` / `galleryLabel` | config | `String` | no | Labels for the attachment sheet. |
@@ -201,6 +203,8 @@ Bottom input used inside `ChatControllerSession`. Hosts can also place it themse
 ChatDockComposer {
     placeholder = "输入消息"
     sending = { controller.state.isSending }
+    draftText = { controller.state.draftText }
+    onDraftTextChange = { controller.setDraft(it) }
     onSend = { text, attachments -> controller.sendMessage(text, attachments) }
     onStop = { controller.dispatch(ChatIntent.StopGeneration) }
 }
