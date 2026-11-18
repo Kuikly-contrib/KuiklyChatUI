@@ -123,6 +123,7 @@ kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/model/RichMe
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/model/RichMessageKind.kt::public object FileOperation {
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/model/RichMessageKind.kt::public object LoadingStyle {
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/model/RichMessageKind.kt::public object RichMessageKind {
+kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatControllerSessionHandle.kt::public fun interface ChatControllerSessionHandle {
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatControllerSessionView.kt::public fun ViewContainer<*, *>.ChatControllerSession(
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatConversationHost.kt::public class ChatConversationHost(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agentcard/InlineMarkdown.kt::public fun parseInlineMarkdown(text: String): AnnotatedString {

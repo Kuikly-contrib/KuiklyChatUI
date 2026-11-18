@@ -106,6 +106,8 @@ internal class ChatControllerSessionView : ComposeView<ChatControllerSessionAttr
     internal var renameInputRef: ViewRef<InputView>? = null
     private var collectScope: CoroutineScope? = null
     private var savedSizeBeforeLoad = -1
+    internal var keyboardHeight by observable(0f)
+    internal var inputHeightDelta by observable(0f)
 
     internal fun sessionAttr(): ChatControllerSessionAttr = attr
 
@@ -147,8 +149,9 @@ internal class ChatControllerSessionView : ComposeView<ChatControllerSessionAttr
                 View {
                     attr {
                         absolutePositionAllZero()
-                        zIndex(2)
+                        zIndex(2, useOutline = false)
                         flexDirection(FlexDirection.COLUMN)
+                        paddingBottom(ctx.sessionBottomInset())
                         backgroundColor(Color(ctx.attr.theme.backgroundColor))
                         transform(Translate(if (ctx.attr.drawerPresented) 0.78f else 0f, 0f))
                         animation(Animation.easeOut(0.24f), ctx.attr.drawerPresented)
@@ -272,6 +275,9 @@ internal class ChatControllerSessionView : ComposeView<ChatControllerSessionAttr
                             onSend = { text, attachments -> ctx.attr.controller.sendMessage(text, attachments) }
                             onStop = { ctx.attr.controller.dispatch(ChatIntent.StopGeneration) }
                             onPreviewAttachment = { ctx.openSentImagePreview(it) }
+                            onKeyboardHeightChangeWithInputDelta = { height, delta ->
+                                ctx.updateKeyboardLift(height, delta)
+                            }
                         }
                     }
                     vif({ ctx.attr.previewImageUri.isNotEmpty() }) {
