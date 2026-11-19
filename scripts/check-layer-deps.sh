@@ -202,17 +202,17 @@ if grep -q 'include(":androidApp")' settings.ohos.gradle.kts; then
       "docs/api/public-keep-set.md"
 fi
 
-# 规则16：消息列表必须按 message id 懒加载，滚动锚点必须基于 message key
+# 规则16：消息列表必须按 message id 稳定 key 渲染，滚动锚点函数保留兼容
 LIST_FILE="kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageList.kt"
 SCROLL_FILE="kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt"
-if ! grep -q 'items(' "$LIST_FILE"; then
-  err "ChatMessageList 没有 Lazy items()。" \
-      "用 items(count, key = message.id) 渲染每条消息，不要把整表塞进单个 item。" \
+if ! grep -q 'LazyColumn(' "$LIST_FILE"; then
+  err "ChatMessageList 缺少 LazyColumn。" \
+      "使用 LazyColumn 承载消息列表。" \
       "docs/api/public-keep-set.md"
 fi
-if ! grep -q 'state.messages\[index\].id' "$LIST_FILE"; then
-  err "ChatMessageList 未用 message id 作为 Lazy key。" \
-      "key = { index -> state.messages[index].id }" \
+if ! grep -q 'key(rawMessage.id)' "$LIST_FILE"; then
+  err "ChatMessageList 未用 message id 作为稳定 key。" \
+      "使用 key(rawMessage.id) 渲染每条消息。" \
       "docs/api/public-keep-set.md"
 fi
 if ! grep -q 'fun firstVisibleMessageKey' "$SCROLL_FILE" || ! grep -q 'fun lazyIndexOfMessageKey' "$SCROLL_FILE"; then

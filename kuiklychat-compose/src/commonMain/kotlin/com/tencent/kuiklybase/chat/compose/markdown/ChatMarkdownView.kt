@@ -3,6 +3,7 @@ package com.tencent.kuiklybase.chat.compose.markdown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.markdown.annotator.LocalUriHandler
@@ -34,7 +35,7 @@ internal fun ChatMarkdownView(
             content = content,
             colors = style.colors,
             typography = style.typography,
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
         )
     }
 }

@@ -66,10 +66,19 @@ public class ChatListScrollState(
     }
 
     public fun scrollToBottom(force: Boolean = false) {
-        if (!force && !isNearBottom()) return
+        if (!force && !isNearBottom(thresholdPx = 48)) return
         scope.launch {
-            val lastIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-            listState.scrollToItem(lastIndex)
+            val info = listState.layoutInfo
+            val total = info.totalItemsCount
+            if (total <= 0) return@launch
+            if (total == 1) {
+                val item0 = info.visibleItemsInfo.firstOrNull() ?: return@launch
+                val targetOffset = (item0.size - info.viewportEndOffset).coerceAtLeast(0)
+                listState.scrollToItem(0, targetOffset)
+            } else {
+                val lastIndex = (total - 1).coerceAtLeast(0)
+                listState.scrollToItem(lastIndex)
+            }
         }
     }
 }

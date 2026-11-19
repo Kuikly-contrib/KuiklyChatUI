@@ -3,13 +3,17 @@ package com.tencent.kuiklybase.chat.compose.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.tencent.kuikly.compose.foundation.gestures.awaitFirstDown
 import com.tencent.kuikly.compose.foundation.layout.Box
+import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.Spacer
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
@@ -20,6 +24,9 @@ import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.input.pointer.PointerEventPass
+import com.tencent.kuikly.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuiklybase.chat.compose.core.ChatController
@@ -61,38 +68,36 @@ internal fun ChatMessageList(
     }
 
     LaunchedEffect(listState) {
-        snapshotFlow { scrollState.isNearBottom() }
+        snapshotFlow { scrollState.isNearBottom(thresholdPx = 48) }
             .distinctUntilChanged()
             .collect { nearBottom ->
                 controller.dispatch(ChatIntent.SetListNearBottom(nearBottom))
             }
     }
 
-    var anchorMessageId by remember { mutableStateOf<String?>(null) }
-    var anchorScrollOffset by remember { mutableIntStateOf(0) }
+    var preLoadBodyHeight by remember { mutableIntStateOf(0) }
+    var preLoadScrollOffset by remember { mutableIntStateOf(0) }
+    var pendingRestoreScroll by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.isLoadingEarlier) {
         if (state.isLoadingEarlier) {
-            val visibleKeys = listState.layoutInfo.visibleItemsInfo.map { it.key }
-            val firstMessageItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                val key = info.key as? String
-                key != null && key != CHAT_LIST_LOAD_EARLIER_KEY && key != CHAT_LIST_FOOTER_KEY
-            }
-            anchorMessageId = firstVisibleMessageKey(visibleKeys, state.messages.map { it.id })
-            anchorScrollOffset = firstMessageItem?.offset ?: 0
+            val bodyItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+            preLoadBodyHeight = bodyItem?.size ?: 0
+            preLoadScrollOffset = listState.firstVisibleItemScrollOffset
+            pendingRestoreScroll = true
         }
     }
 
     LaunchedEffect(state.messages.size, state.isLoadingEarlier) {
-        val key = anchorMessageId
-        if (!state.isLoadingEarlier && key != null) {
-            val targetIndex = lazyIndexOfMessageKey(state.messages.map { it.id }, key)
-                ?: lazyIndexOfNearestRemainingKey(state.messages.map { it.id }, key)
-            if (targetIndex != null) {
-                listState.scrollToItem(targetIndex, anchorScrollOffset.coerceAtLeast(0))
+        if (!state.isLoadingEarlier && pendingRestoreScroll) {
+            val newBodyHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
+            val delta = (newBodyHeight - preLoadBodyHeight).coerceAtLeast(0)
+            if (delta > 0) {
+                listState.scrollToItem(0, (preLoadScrollOffset + delta).coerceAtLeast(0))
             }
-            anchorMessageId = null
-            anchorScrollOffset = 0
+            pendingRestoreScroll = false
+            preLoadBodyHeight = 0
+            preLoadScrollOffset = 0
         }
     }
 
@@ -125,43 +130,70 @@ internal fun ChatMessageList(
     val reserveSenderNameSpace = userResolution?.reserveSenderNameSpace == true
     val showEmpty = state.messages.isEmpty() && !state.isInitialLoading
 
-    Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            item(key = CHAT_LIST_LOAD_EARLIER_KEY) {
-                LoadEarlierSection(
-                    state = state,
-                    slots = slots,
-                    strings = strings,
-                    theme = theme,
-                    onLoadEarlier = { controller.dispatch(ChatIntent.LoadEarlier) }
-                )
-            }
-            items(
-                count = state.messages.size,
-                key = { index -> state.messages[index].id },
-            ) { index ->
-                ChatMessageListItem(
-                    rawMessage = state.messages[index],
-                    index = index,
-                    messages = state.messages,
-                    controller = controller,
-                    theme = theme,
-                    strings = strings,
-                    config = config,
-                    slots = slots,
-                    callbacks = callbacks,
-                    textRenderConfig = textRenderConfig,
-                    mediaRuntime = mediaRuntime,
-                    rendererRegistry = rendererRegistry,
-                    userResolution = userResolution,
-                    userCache = userCache,
-                    latestResolver = latestResolver,
-                    resolverAvailable = resolverAvailable,
-                    reserveSenderNameSpace = reserveSenderNameSpace,
-                )
-            }
-            item(key = CHAT_LIST_FOOTER_KEY) {
-                Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(onDismissKeyboard) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        val downPos = down.position
+                        while (true) {
+                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) {
+                                if ((change.position - downPos).getDistance() < 24f) {
+                                    onDismissKeyboard()
+                                }
+                                break
+                            }
+                            if (!change.pressed) break
+                        }
+                    }
+                }
+            },
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "chat_messages_body") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    LoadEarlierSection(
+                        state = state,
+                        slots = slots,
+                        strings = strings,
+                        theme = theme,
+                        onLoadEarlier = { controller.dispatch(ChatIntent.LoadEarlier) }
+                    )
+                    state.messages.forEachIndexed { index, rawMessage ->
+                        key(rawMessage.id) {
+                            ChatMessageListItem(
+                                rawMessage = rawMessage,
+                                index = index,
+                                messages = state.messages,
+                                controller = controller,
+                                theme = theme,
+                                strings = strings,
+                                config = config,
+                                slots = slots,
+                                callbacks = callbacks,
+                                textRenderConfig = textRenderConfig,
+                                mediaRuntime = mediaRuntime,
+                                rendererRegistry = rendererRegistry,
+                                userResolution = userResolution,
+                                userCache = userCache,
+                                latestResolver = latestResolver,
+                                resolverAvailable = resolverAvailable,
+                                reserveSenderNameSpace = reserveSenderNameSpace,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
             }
         }
 
@@ -171,24 +203,47 @@ internal fun ChatMessageList(
             }
         }
 
-        if (!scrollState.isNearBottom() && state.messages.isNotEmpty()) {
-            val onScrollDown = {
-                scrollState.scrollToBottom(force = true)
-                controller.dispatch(ChatIntent.ClearUnread)
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-            ) {
-                slots.scrollToBottomContent?.invoke(state.unreadCount, onScrollDown)
-                    ?: ScrollToBottomButton(
-                        unreadCount = state.unreadCount,
-                        theme = theme,
-                        onClick = onScrollDown
-                    )
-            }
+        ScrollToBottomOverlay(
+            scrollState = scrollState,
+            controller = controller,
+            hasMessages = state.messages.isNotEmpty(),
+            unreadCount = state.unreadCount,
+            theme = theme,
+            slots = slots,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun ScrollToBottomOverlay(
+    scrollState: ChatListScrollState,
+    controller: ChatController,
+    hasMessages: Boolean,
+    unreadCount: Int,
+    theme: ChatTheme,
+    slots: ChatSlots,
+    modifier: Modifier = Modifier,
+) {
+    val showScrollToBottom by remember(scrollState) {
+        derivedStateOf { !scrollState.isNearBottom(thresholdPx = 48) }
+    }
+    if (!showScrollToBottom || !hasMessages) return
+    val onScrollDown = remember(scrollState, controller) {
+        {
+            scrollState.scrollToBottom(force = true)
+            controller.dispatch(ChatIntent.ClearUnread)
         }
+    }
+    Box(modifier = modifier) {
+        slots.scrollToBottomContent?.invoke(unreadCount, onScrollDown)
+            ?: ScrollToBottomButton(
+                unreadCount = unreadCount,
+                theme = theme,
+                onClick = onScrollDown,
+            )
     }
 }
 

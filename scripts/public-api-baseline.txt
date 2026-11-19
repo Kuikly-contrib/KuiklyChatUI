@@ -166,6 +166,7 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatCallbacks(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatScreenConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatSlots(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatComposerStyle {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserResolutionConfig.kt::public data class ChatUserResolutionConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserState.kt::public fun rememberUserCache(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/MessageRenderer.kt::public class MessageRendererRegistry(

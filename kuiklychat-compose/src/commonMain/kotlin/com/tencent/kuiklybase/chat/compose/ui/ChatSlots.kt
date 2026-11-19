@@ -68,6 +68,7 @@ public data class ChatSlots(
         ) -> Unit
     )? = null,
     val composerTrailingContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+    val composerContent: (@Composable (onKeyboardHeightChange: (Float) -> Unit) -> Unit)? = null,
     val modifier: Modifier = Modifier
 ) {
     public companion object {
@@ -126,6 +127,11 @@ public data class ChatCallbacks(
     }
 }
 
+public enum class ChatComposerStyle {
+    STANDARD,
+    FLOATING_CAPSULE,
+}
+
 public data class ChatScreenConfig(
     val showSenderName: Boolean = true,
     val showAvatar: Boolean = true,
@@ -157,6 +163,7 @@ public data class ChatScreenConfig(
      * safe-area inset. Keyboard avoidance is handled inside [ChatScreen].
      */
     val composerBottomInsetDp: Float = 0f,
+    val composerStyle: ChatComposerStyle = ChatComposerStyle.STANDARD,
 ) {
     public companion object {
         public val Default: ChatScreenConfig = ChatScreenConfig()

@@ -158,15 +158,34 @@ private fun ChatScreenContent(
                 onDismissKeyboard = dismissKeyboard,
                 modifier = Modifier.weight(1f)
             )
-            ChatComposer(
-                controller = controller,
-                theme = theme,
-                strings = strings,
-                config = config,
-                slots = slots,
-                callbacks = callbacks,
-                onKeyboardHeightChange = { keyboardHeight = it },
-            )
+            when {
+                slots.composerContent != null -> {
+                    slots.composerContent.invoke { keyboardHeight = it }
+                }
+                config.composerStyle == ChatComposerStyle.FLOATING_CAPSULE -> {
+                    ChatFloatingComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        keyboardVisible = keyboardHeight > 0.5f,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
+                else -> {
+                    ChatComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
+            }
         }
     }
 }
