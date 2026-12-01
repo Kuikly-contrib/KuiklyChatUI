@@ -145,12 +145,15 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun bubbleCornerRadii(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun groupedBubbleShape(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun messageRowTopPadding(groupStatus: MessageGroupStatus): Dp =
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAgentComposer.kt::public fun ChatAgentComposer(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentCommandSheet.kt::public enum class ChatAttachmentCommandTile {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerIntegration.kt::public data class ChatAttachmentPickerIntegration(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun avatarInitial(user: ChatUser): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldReserveAvatarSpace(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldShowAvatar(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatComposerAttachmentGallery.kt::public fun ChatComposerAttachmentPreviewStrip(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun Modifier.chatLiquidGlass(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun isChatLiquidGlassSupported(): Boolean = PlatformUtils.isLiquidGlassSupported()
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public class ChatListScrollState(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun firstVisibleMessageKey(visibleKeys: List<Any?>, messages: List<String>): String? {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun isNearBottomByRemaining(remainingPx: Int, thresholdPx: Int): Boolean =

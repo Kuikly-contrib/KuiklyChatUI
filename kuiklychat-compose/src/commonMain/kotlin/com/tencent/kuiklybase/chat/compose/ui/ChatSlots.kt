@@ -57,7 +57,13 @@ public data class ChatSlots(
     val errorBannerContent: (@Composable (String) -> Unit)? = null,
     /** Content above pending attachments, such as reply/edit headers. */
     val composerHeaderContent: (@Composable () -> Unit)? = null,
+    /** Content rendered inside the top of the composer card above attachments and input (e.g. queue banner). */
+    val composerAboveContent: (@Composable () -> Unit)? = null,
     val composerLeadingContent: (@Composable () -> Unit)? = null,
+    /** Bottom-left toolbar slot for [ChatComposerStyle.AGENT_CARD] (e.g. Agent/model selector chip). */
+    val composerToolbarLeadingContent: (@Composable () -> Unit)? = null,
+    /** Bottom-right toolbar slot rendered immediately before the send/stop button. */
+    val composerToolbarTrailingContent: (@Composable () -> Unit)? = null,
     val attachmentButtonContent: (
         @Composable (isPicking: Boolean, onClick: () -> Unit) -> Unit
     )? = null,
@@ -116,6 +122,10 @@ public data class ChatCallbacks(
     val attachmentCommandTiles: List<ChatAttachmentCommandTile> = emptyList(),
     val onAttachmentRequestError: ((Throwable) -> Unit)? = null,
     val onLinkClick: ((ChatMessage, String) -> Unit)? = null,
+    /** Optional host hook to stop an externally tracked Agent run from the composer stop button. */
+    val onStopGeneration: (() -> Unit)? = null,
+    /** Reports the composer's top Y coordinate in root window coordinates for floating overlays. */
+    val onComposerTopChanged: ((Float) -> Unit)? = null,
     @Deprecated(
         "Never wired; use ChatSlots.avatarContent until image-file media layer lands",
         level = DeprecationLevel.WARNING,
@@ -130,6 +140,7 @@ public data class ChatCallbacks(
 public enum class ChatComposerStyle {
     STANDARD,
     FLOATING_CAPSULE,
+    AGENT_CARD,
 }
 
 public data class ChatScreenConfig(
@@ -164,6 +175,16 @@ public data class ChatScreenConfig(
      */
     val composerBottomInsetDp: Float = 0f,
     val composerStyle: ChatComposerStyle = ChatComposerStyle.STANDARD,
+    /** Enables Kuikly native iOS 26+ liquid glass on floating/agent composers when supported. */
+    val enableLiquidGlass: Boolean = false,
+    /** Controls whether the composer allows submitting new messages (e.g. while host config loads). */
+    val composerAllowSubmit: Boolean = true,
+    /** Marks an externally tracked Agent run as active so the composer shows the stop action. */
+    val isExternalGenerating: Boolean = false,
+    /** Optional placeholder shown when [isExternalGenerating] is true. */
+    val composerPlaceholderWhenGenerating: String? = null,
+    /** Optional placeholder shown while sending. */
+    val composerPlaceholderWhenSending: String? = null,
 ) {
     public companion object {
         public val Default: ChatScreenConfig = ChatScreenConfig()

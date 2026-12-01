@@ -162,6 +162,18 @@ private fun ChatScreenContent(
                 slots.composerContent != null -> {
                     slots.composerContent.invoke { keyboardHeight = it }
                 }
+                config.composerStyle == ChatComposerStyle.AGENT_CARD -> {
+                    ChatAgentComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        keyboardVisible = keyboardHeight > 0.5f,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
                 config.composerStyle == ChatComposerStyle.FLOATING_CAPSULE -> {
                     ChatFloatingComposer(
                         controller = controller,

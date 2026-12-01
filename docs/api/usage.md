@@ -10,7 +10,7 @@ owner: @kuikly-chat-team
 
 ## 1. 添加依赖
 
-标准平台使用 `1.1.2-2.1.21`，鸿蒙使用 `1.1.2-2.0.21-KBA-010`。仓库地址与模块选择见 [host-integration.md](host-integration.md)。
+标准平台使用 `1.1.3-2.1.21`，鸿蒙使用 `1.1.3-2.0.21-KBA-010`。仓库地址与模块选择见 [host-integration.md](host-integration.md)。
 
 ```kotlin
 repositories {
@@ -21,13 +21,13 @@ repositories {
 
 dependencies {
     // Compose UI；kuiklychat-core 会随它传递。
-    implementation("com.tencent.kuiklybase:kuiklychat-compose:1.1.2-2.1.21")
+    implementation("com.tencent.kuiklybase:kuiklychat-compose:1.1.3-2.1.21")
 
     // Kuikly DSL 会话页时改用或追加：
-    // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.1.2-2.1.21")
+    // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.1.3-2.1.21")
 
     // Preview / Mock 必须显式依赖：
-    // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.1.2-2.1.21")
+    // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.1.3-2.1.21")
 }
 
 // 只用一套 UI 时不要加下面的排除。
@@ -124,7 +124,33 @@ val message = ChatMessage(
 controller.upsertExternalMessage(message)
 ```
 
-## 6. 多段对话
+## 6. Agent 双行输入卡片与 iOS 液态玻璃
+
+面向 AI Agent 对话，可在 `ChatScreenConfig` 中启用 `ChatComposerStyle.AGENT_CARD` 与 `enableLiquidGlass = true`（iOS 26+ 自动启用 Kuikly 原生 `liquidGlass`，其余平台和低版本回退为常规卡片），或直接组合公开组件 `ChatAgentComposer`：
+
+```kotlin
+ChatScreen(
+    controller = controller,
+    config = ChatScreenConfig(
+        composerStyle = ChatComposerStyle.AGENT_CARD,
+        enableLiquidGlass = true,
+        isExternalGenerating = agentRunning,
+        composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
+    ),
+    slots = ChatSlots(
+        composerAboveContent = { QueueBanner() },
+        composerToolbarLeadingContent = { AgentModelChip() },
+        composerToolbarTrailingContent = { ContextUsageRing() },
+    ),
+    callbacks = ChatCallbacks(
+        onStopGeneration = { stopAgentRun() },
+    ),
+)
+```
+
+自定义会话页也可直接使用 `Modifier.chatLiquidGlass(...)` 与 `isChatLiquidGlassSupported()`；开启液态玻璃时表面背景应为 `Color.Transparent`，避免嵌套 `liquidGlass`。
+
+## 7. 多段对话
 
 `ChatConversationStore` 由宿主实现或测试时用 `MemoryChatConversationStore`；`ChatConversationDirectory` 负责保存、切换和归档。切换后把返回的消息列表交给 `ChatController.showConversation()`，重新生成使用 `regenerateReply(messageId)`。
 

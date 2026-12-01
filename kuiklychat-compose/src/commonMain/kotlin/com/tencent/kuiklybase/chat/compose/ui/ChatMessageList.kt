@@ -13,13 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.tencent.kuikly.compose.foundation.gestures.awaitFirstDown
 import com.tencent.kuikly.compose.foundation.layout.Box
-import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.Spacer
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
 import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
+import com.tencent.kuikly.compose.foundation.lazy.itemsIndexed
 import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
@@ -75,29 +75,36 @@ internal fun ChatMessageList(
             }
     }
 
-    var preLoadBodyHeight by remember { mutableIntStateOf(0) }
-    var preLoadScrollOffset by remember { mutableIntStateOf(0) }
+    var anchorMessageKey by remember { mutableStateOf<String?>(null) }
+    var anchorScrollOffset by remember { mutableIntStateOf(0) }
     var pendingRestoreScroll by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.isLoadingEarlier) {
         if (state.isLoadingEarlier) {
-            val bodyItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-            preLoadBodyHeight = bodyItem?.size ?: 0
-            preLoadScrollOffset = listState.firstVisibleItemScrollOffset
-            pendingRestoreScroll = true
+            val messageIds = state.messages.map { it.id }
+            val visibleKeys = listState.layoutInfo.visibleItemsInfo.map { it.key }
+            val anchor = firstVisibleMessageKey(visibleKeys, messageIds)
+            anchorMessageKey = anchor
+            anchorScrollOffset = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == anchor }
+                ?.offset
+                ?.let { (-it).coerceAtLeast(0) }
+                ?: listState.firstVisibleItemScrollOffset
+            pendingRestoreScroll = anchor != null
         }
     }
 
     LaunchedEffect(state.messages.size, state.isLoadingEarlier) {
         if (!state.isLoadingEarlier && pendingRestoreScroll) {
-            val newBodyHeight = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0
-            val delta = (newBodyHeight - preLoadBodyHeight).coerceAtLeast(0)
-            if (delta > 0) {
-                listState.scrollToItem(0, (preLoadScrollOffset + delta).coerceAtLeast(0))
+            val messageIds = state.messages.map { it.id }
+            val targetIndex = lazyIndexOfMessageKey(messageIds, anchorMessageKey)
+                ?: anchorMessageKey?.let { lazyIndexOfNearestRemainingKey(messageIds, it) }
+            if (targetIndex != null) {
+                listState.scrollToItem(targetIndex, anchorScrollOffset)
             }
             pendingRestoreScroll = false
-            preLoadBodyHeight = 0
-            preLoadScrollOffset = 0
+            anchorMessageKey = null
+            anchorScrollOffset = 0
         }
     }
 
@@ -160,40 +167,43 @@ internal fun ChatMessageList(
             state = listState,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "chat_messages_body") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    LoadEarlierSection(
-                        state = state,
-                        slots = slots,
-                        strings = strings,
+            item(key = CHAT_LIST_LOAD_EARLIER_KEY) {
+                LoadEarlierSection(
+                    state = state,
+                    slots = slots,
+                    strings = strings,
+                    theme = theme,
+                    onLoadEarlier = { controller.dispatch(ChatIntent.LoadEarlier) },
+                )
+            }
+            itemsIndexed(
+                items = state.messages,
+                key = { _, message -> message.id },
+            ) { index, rawMessage ->
+                key(rawMessage.id) {
+                    ChatMessageListItem(
+                        rawMessage = rawMessage,
+                        index = index,
+                        messages = state.messages,
+                        controller = controller,
                         theme = theme,
-                        onLoadEarlier = { controller.dispatch(ChatIntent.LoadEarlier) }
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        textRenderConfig = textRenderConfig,
+                        mediaRuntime = mediaRuntime,
+                        rendererRegistry = rendererRegistry,
+                        userResolution = userResolution,
+                        userCache = userCache,
+                        latestResolver = latestResolver,
+                        resolverAvailable = resolverAvailable,
+                        reserveSenderNameSpace = reserveSenderNameSpace,
                     )
-                    state.messages.forEachIndexed { index, rawMessage ->
-                        key(rawMessage.id) {
-                            ChatMessageListItem(
-                                rawMessage = rawMessage,
-                                index = index,
-                                messages = state.messages,
-                                controller = controller,
-                                theme = theme,
-                                strings = strings,
-                                config = config,
-                                slots = slots,
-                                callbacks = callbacks,
-                                textRenderConfig = textRenderConfig,
-                                mediaRuntime = mediaRuntime,
-                                rendererRegistry = rendererRegistry,
-                                userResolution = userResolution,
-                                userCache = userCache,
-                                latestResolver = latestResolver,
-                                resolverAvailable = resolverAvailable,
-                                reserveSenderNameSpace = reserveSenderNameSpace,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
                 }
+            }
+            item(key = CHAT_LIST_FOOTER_KEY) {
+                Spacer(Modifier.height(12.dp))
             }
         }
 

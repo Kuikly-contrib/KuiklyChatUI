@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.tencent.kuikly.compose.extension.keyboardHeightChange
 import com.tencent.kuikly.compose.extension.setProp
 import com.tencent.kuikly.compose.foundation.Canvas
+import com.tencent.kuikly.compose.foundation.LiquidGlassStyle
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.clickable
 import com.tencent.kuikly.compose.foundation.layout.Box
@@ -177,11 +178,19 @@ internal fun ChatFloatingComposer(
         if (slots.composerHeaderContent != null) {
             Spacer(Modifier.height(8.dp))
         }
+        val glassEnabled = config.enableLiquidGlass && isChatLiquidGlassSupported()
+        val cardSurface = if (glassEnabled) Color.Transparent else Color(theme.composerColor)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .setProp("boxShadow", shadowValue)
-                .background(Color(theme.composerColor), cardShape),
+                .then(if (glassEnabled) Modifier else Modifier.setProp("boxShadow", shadowValue))
+                .clip(cardShape)
+                .background(cardSurface, cardShape)
+                .chatLiquidGlass(
+                    style = LiquidGlassStyle.REGULAR,
+                    interactive = true,
+                    enable = glassEnabled,
+                ),
         ) {
             if (slots.pendingAttachmentsContent != null) {
                 slots.pendingAttachmentsContent.invoke(pendingAttachments) { attachmentId ->
@@ -239,7 +248,6 @@ internal fun ChatFloatingComposer(
                         },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    val lineHeight = maxOf(23f, theme.fontSize + 8f)
                     BasicTextField(
                         value = input,
                         onValueChange = { value ->
@@ -251,7 +259,6 @@ internal fun ChatFloatingComposer(
                         textStyle = TextStyle(
                             color = Color(theme.incomingTextColor),
                             fontSize = theme.fontSize.sp,
-                            lineHeight = lineHeight.sp,
                         ),
                         cursorBrush = SolidColor(Color(theme.accentColor)),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -270,7 +277,6 @@ internal fun ChatFloatingComposer(
                                         text = strings.inputPlaceholder,
                                         color = Color(theme.placeholderColor),
                                         fontSize = theme.fontSize.sp,
-                                        lineHeight = lineHeight.sp,
                                     )
                                 }
                                 innerTextField()
@@ -293,12 +299,10 @@ internal fun ChatFloatingComposer(
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
-                                .background(Color(theme.outgoingTextColor), RoundedCornerShape(2.dp)),
+                                .background(Color.White, RoundedCornerShape(2.dp)),
                         )
                     } else {
-                        val arrowColor = Color(
-                            if (canSend) theme.outgoingTextColor else theme.placeholderColor,
-                        )
+                        val arrowColor = if (canSend) Color.White else Color(theme.placeholderColor)
                         FloatingArrowUpMark(color = arrowColor)
                     }
                 }
