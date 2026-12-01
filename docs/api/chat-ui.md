@@ -24,6 +24,8 @@ owner: @kuikly-chat-team
   - [ChatWelcomeState](#chatwelcomestate)
 - [Kuikly Compose DSL](#kuikly-compose-dsl)
   - [ChatScreen](#chatscreen)
+  - [ChatAgentComposer](#chatagentcomposer)
+  - [ChatLiquidGlass](#chatliquidglass)
 - [ChatMessage](#chatmessage)
 - [Additional Public API](#additional-public-api)
 - [Complete Public Surface](#complete-public-surface)
@@ -259,7 +261,34 @@ ChatScreen(
 )
 ```
 
-`ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer limits, bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer, and message-content slots. See the source and the [complete public surface](#complete-public-surface) for every declaration.
+`ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer style (`STANDARD`, `FLOATING_CAPSULE`, `AGENT_CARD`), liquid glass (`enableLiquidGlass`), external Agent run state (`isExternalGenerating`, `composerAllowSubmit`, generating/sending placeholders), bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer (`composerHeaderContent`, `composerAboveContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `pendingAttachmentsContent`, `errorBannerContent`), and message-content slots. `ChatCallbacks` additionally exposes `onStopGeneration` and `onComposerTopChanged` for Agent sessions and floating overlays.
+
+### ChatAgentComposer
+
+Agent-oriented two-row rounded card composer (`RoundedCornerShape(22.dp)`) used automatically when `ChatScreenConfig.composerStyle == ChatComposerStyle.AGENT_CARD`, and also exposed directly for hosts with custom conversation shells.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `controller` | argument | `ChatController` | yes | State owner for draft text, draft attachments, sending state, and errors. |
+| `theme` | argument | `ChatTheme` | no | Colors and font scale. Default `ChatTheme.Default`. |
+| `strings` | argument | `ChatStrings` | no | Localized labels and default placeholder. Default `ChatStrings.Default`. |
+| `config` | argument | `ChatScreenConfig` | no | Controls `enableLiquidGlass`, `composerAllowSubmit`, `isExternalGenerating`, placeholders, `maxLines`, `maxTextLength`, and `composerBottomInsetDp`. |
+| `slots` | argument | `ChatSlots` | no | Supports `composerHeaderContent`, `composerAboveContent`, `pendingAttachmentsContent`, `attachmentButtonContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `composerTrailingContent`, and `errorBannerContent`. |
+| `callbacks` | argument | `ChatCallbacks` | no | Supports `onTextChanged`, `onAttachmentRequest`, `pickAttachmentsFromCommand`, `attachmentCommandTiles`, `onStopGeneration`, and `onComposerTopChanged`. |
+| `keyboardVisible` | argument | `Boolean` | no | Initial keyboard visibility hint. Default `false`. |
+| `onKeyboardHeightChange` | argument | `(Float) -> Unit` | no | Receives keyboard height updates from `keyboardHeightChange`. |
+| `modifier` | argument | `Modifier` | no | Outer container modifier. Default `Modifier`. |
+
+### ChatLiquidGlass
+
+Helper APIs for Kuikly native iOS 26+ liquid glass adaptation in Compose UI.
+
+| Declaration | Description |
+|-------------|-------------|
+| `isChatLiquidGlassSupported(): Boolean` | Returns `PlatformUtils.isLiquidGlassSupported()` (true on iOS 26+ with Kuikly 2.5+, false on Android/older iOS/HarmonyOS). |
+| `Modifier.chatLiquidGlass(style, tintColor, interactive, enable): Modifier` | Applies native `liquidGlass(...)` only when `enable && isChatLiquidGlassSupported()`. Do not nest `chatLiquidGlass`, and use `Color.Transparent` as surface fill when enabled. |
 
 ---
 

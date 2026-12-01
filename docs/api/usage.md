@@ -126,15 +126,28 @@ controller.upsertExternalMessage(message)
 
 ## 6. Agent 双行输入卡片与 iOS 液态玻璃
 
-面向 AI Agent 对话，可在 `ChatScreenConfig` 中启用 `ChatComposerStyle.AGENT_CARD` 与 `enableLiquidGlass = true`（iOS 26+ 自动启用 Kuikly 原生 `liquidGlass`，其余平台和低版本回退为常规卡片），或直接组合公开组件 `ChatAgentComposer`：
+面向 AI Agent 对话，ChatUI 提供两种接入方式，均共用同一个 `ChatController`：
+
+### 6.1 开箱即用：`ChatScreen` + `ChatComposerStyle.AGENT_CARD`
+
+当宿主直接使用 `ChatScreen` 渲染整页会话时，在 `ChatScreenConfig` 中切到 `ChatComposerStyle.AGENT_CARD`，并按需接入顶部排队横幅、底部工具栏插槽、外部运行停止回调与附件命令面板：
 
 ```kotlin
+import com.tencent.kuiklybase.chat.compose.ui.ChatAttachmentCommandTile
+import com.tencent.kuiklybase.chat.compose.ui.ChatCallbacks
+import com.tencent.kuiklybase.chat.compose.ui.ChatComposerStyle
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreen
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreenConfig
+import com.tencent.kuiklybase.chat.compose.ui.ChatSlots
+
 ChatScreen(
     controller = controller,
     config = ChatScreenConfig(
         composerStyle = ChatComposerStyle.AGENT_CARD,
         enableLiquidGlass = true,
+        composerAllowSubmit = sessionReady,
         isExternalGenerating = agentRunning,
+        composerPlaceholderWhenSending = "正在发送…",
         composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
     ),
     slots = ChatSlots(
@@ -143,12 +156,65 @@ ChatScreen(
         composerToolbarTrailingContent = { ContextUsageRing() },
     ),
     callbacks = ChatCallbacks(
+        pickAttachmentsFromCommand = { tile -> pickHostAttachments(tile) },
+        attachmentCommandTiles = listOf(
+            ChatAttachmentCommandTile.PHOTO_LIBRARY,
+            ChatAttachmentCommandTile.CAMERA,
+            ChatAttachmentCommandTile.FILE,
+        ),
         onStopGeneration = { stopAgentRun() },
+        onComposerTopChanged = { topY -> updateFloatingOverlayAnchor(topY) },
     ),
 )
 ```
 
-自定义会话页也可直接使用 `Modifier.chatLiquidGlass(...)` 与 `isChatLiquidGlassSupported()`；开启液态玻璃时表面背景应为 `Color.Transparent`，避免嵌套 `liquidGlass`。
+### 6.2 自定义会话外壳：直接复用 `ChatAgentComposer`
+
+当宿主拥有自定义消息列表、悬浮审批条或自定义附件预览条时，可以直接组合公开组件 `ChatAgentComposer`，保留 ChatUI 的草稿绑定、键盘跟随、附件选择面板、发送/停止按钮与 iOS 液态玻璃适配：
+
+```kotlin
+import com.tencent.kuiklybase.chat.compose.ui.ChatAgentComposer
+
+ChatAgentComposer(
+    controller = controller,
+    theme = theme,
+    strings = strings,
+    config = config.copy(
+        composerStyle = ChatComposerStyle.AGENT_CARD,
+        enableLiquidGlass = isChatLiquidGlassSupported(),
+        composerAllowSubmit = allowSubmit,
+        isExternalGenerating = agentRunning,
+        composerPlaceholderWhenSending = "正在发送…",
+        composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
+    ),
+    slots = ChatSlots(
+        composerAboveContent = { QueueBanner() },
+        composerToolbarLeadingContent = { AgentModelChip() },
+        pendingAttachmentsContent = { attachments, onRemove ->
+            HostAttachmentFilmstrip(attachments = attachments, onRemove = onRemove)
+        },
+        errorBannerContent = { message -> HostErrorBanner(message) },
+    ),
+    callbacks = callbacks.copy(
+        onStopGeneration = { stopAgentRun() },
+        onComposerTopChanged = { topY -> composerTopPx = topY },
+    ),
+    onKeyboardHeightChange = { height -> keyboardHeight = height },
+)
+```
+
+### 6.3 Kuikly iOS 26+ 液态玻璃适配规范
+
+ChatUI 通过 `isChatLiquidGlassSupported()`（内部调用 `PlatformUtils.isLiquidGlassSupported()`）与 `Modifier.chatLiquidGlass(...)` 适配 iOS 26+ 原生液态玻璃：
+
+1. **开启方式**：在 `ChatScreenConfig` 传入 `enableLiquidGlass = true`（对 `FLOATING_CAPSULE` 与 `AGENT_CARD` 均生效）；自定义表面可直接使用 `Modifier.chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = true, enable = enabled)`。
+2. **背景色要求**：液态玻璃生效时，卡片容器背景必须为 `Color.Transparent`，避免不透明背景遮挡系统玻璃材质；卡片内部的次级芯片（如模型选择器）建议使用半透明底色（例如 `Color(0x18000000)` + `Color(0x1F000000)` 边框）。
+3. **禁止嵌套**：不要在已应用 `chatLiquidGlass` 的父容器内再次叠加 `chatLiquidGlass` / `liquidGlass`。
+4. **跨端降级**：在 Android、iOS 26 以下系统以及鸿蒙端，`isChatLiquidGlassSupported()` 返回 `false`，组件自动回退为常规卡片底色、细边框与投影，无需业务写平台分支。
+
+### 6.4 长会话虚拟化列表
+
+`ChatMessageList` 已采用逐消息 `LazyColumn`（`itemsIndexed` + 稳定消息 ID key）渲染，长会话只组合可见区域内的消息；加载更早历史时通过 `firstVisibleMessageKey` 与 `lazyIndexOfMessageKey` 恢复锚点位置，避免列表跳动。
 
 ## 7. 多段对话
 
@@ -161,10 +227,10 @@ val messages = directory.switchTo("conversation-id")
 controller.showConversation(messages)
 ```
 
-## 7. Preview / Mock
+## 8. Preview / Mock
 
 `:kuiklychat-testing` 不随 UI 模块传递。`ChatPreviewData.messages()` / `channels()` 提供静态数据，`MockChatRepository` 提供内存仓库；两者只用于 Demo、Preview 和测试，不应进入生产依赖链。
 
-## 8. 验证
+## 9. 验证
 
 宿主接入后至少验证：空输入与并发发送被拒绝、流式增量落在同一条消息、停止生成后可重试、页面销毁后协程取消、附件和自定义 renderer 在两套 UI 中都能渲染。库侧改动使用 `bash scripts/ci-gates.sh` 跑 layer 与 Android 编译/单测。
