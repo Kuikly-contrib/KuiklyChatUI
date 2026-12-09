@@ -70,7 +70,8 @@ static NSDictionary *KRChatAttachment(NSData *data,
 <PHPickerViewControllerDelegate,
 UIImagePickerControllerDelegate,
 UINavigationControllerDelegate,
-UIDocumentPickerDelegate>
+UIDocumentPickerDelegate,
+UIAdaptivePresentationControllerDelegate>
 
 @property (nonatomic, copy, nullable) KuiklyRenderCallback pendingCallback;
 @property (nonatomic, weak, nullable) UIViewController *presentedController;
@@ -100,8 +101,12 @@ TDF_EXPORT_MODULE(KRChatAttachmentPickerModule)
         return;
     }
     if (self.pendingCallback != nil) {
-        callback(@{ @"attachments": @[], @"error": @"Another attachment picker is active" });
-        return;
+        if (self.presentedController == nil || self.presentedController.presentingViewController == nil) {
+            [self finishWithAttachments:@[] error:nil];
+        } else {
+            callback(@{ @"attachments": @[], @"error": @"Another attachment picker is active" });
+            return;
+        }
     }
     UIViewController *presenter = [self presentingViewController];
     if (presenter == nil) {
@@ -158,6 +163,7 @@ TDF_EXPORT_MODULE(KRChatAttachmentPickerModule)
     PHPickerViewController *picker =
         [[PHPickerViewController alloc] initWithConfiguration:configuration];
     picker.delegate = self;
+    picker.presentationController.delegate = self;
     self.presentedController = picker;
     [presenter presentViewController:picker animated:YES completion:nil];
 }
@@ -171,6 +177,7 @@ TDF_EXPORT_MODULE(KRChatAttachmentPickerModule)
     picker.sourceType = UIImagePickerControllerSourceTypeCamera;
     picker.mediaTypes = @[(NSString *)UTTypeImage.identifier];
     picker.delegate = self;
+    picker.presentationController.delegate = self;
     self.presentedController = picker;
     [presenter presentViewController:picker animated:YES completion:nil];
 }
@@ -181,6 +188,7 @@ TDF_EXPORT_MODULE(KRChatAttachmentPickerModule)
                                                                    asCopy:YES];
     picker.allowsMultipleSelection = YES;
     picker.delegate = self;
+    picker.presentationController.delegate = self;
     self.presentedController = picker;
     [presenter presentViewController:picker animated:YES completion:nil];
 }
@@ -292,6 +300,11 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    self.presentedController = nil;
+    [self finishWithAttachments:@[] error:nil];
+}
+
+- (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController {
     self.presentedController = nil;
     [self finishWithAttachments:@[] error:nil];
 }
