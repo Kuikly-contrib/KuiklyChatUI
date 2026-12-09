@@ -2,7 +2,7 @@
 
 基于 [KuiklyUI](https://github.com/Tencent-TDS/KuiklyUI) 构建的跨端聊天与 AI Agent UI 组件库，支持 **Android、iOS、HarmonyOS、JS 与 macOS**。
 
-> 当前版本：**`1.2.5`**（标准平台 `1.2.5-2.1.21` · 鸿蒙 `1.2.5-2.0.21-KBA-010`）。详细接入示例见 [`docs/api/usage.md`](docs/api/usage.md)，完整 API 参考见 [`docs/api/chat-ui.md`](docs/api/chat-ui.md)。
+> 当前版本：**`1.2.6`**（标准平台 `1.2.6-2.1.21` · 鸿蒙 `1.2.6-2.0.21-KBA-010`）。详细接入示例见 [`docs/api/usage.md`](docs/api/usage.md)，完整 API 参考见 [`docs/api/chat-ui.md`](docs/api/chat-ui.md)。
 
 <div align="center">
   <img src="assets/chat.png" alt="聊天界面" width="200">
@@ -61,7 +61,7 @@ dependencyResolutionManagement {
 
 **鸿蒙平台（HarmonyOS）**
 
-在 `settings.ohos.gradle.kts` 中使用同一组仓库，并将依赖版本替换为 `1.2.5-2.0.21-KBA-010`。
+在 `settings.ohos.gradle.kts` 中使用同一组仓库，并将依赖版本替换为 `1.2.6-2.0.21-KBA-010`。
 
 > `https://mirrors.tencent.com/nexus/repository/maven-tencent/` 是外网上传仓库 `kuikly-open` 映射后的宿主解析入口；上传入口 `https://mirrors.tencent.com/repository/maven/kuikly-open/` 仅用于发布，不需要写进宿主 `repositories`。
 
@@ -72,11 +72,11 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.5-2.1.21")
+                implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.6-2.1.21")
                 // 若使用 Kuikly DSL 会话页，改为：
-                // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.5-2.1.21")
+                // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.6-2.1.21")
                 // 若需要 Preview / Mock 数据，显式追加：
-                // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.5-2.1.21")
+                // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.6-2.1.21")
             }
         }
     }

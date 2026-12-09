@@ -3,6 +3,7 @@ package com.tencent.kuiklybase.chat.compose.ui
 import androidx.compose.runtime.Composable
 import com.tencent.kuikly.compose.foundation.lazy.LazyListScope
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
+import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
@@ -21,6 +22,8 @@ internal actual fun LazyListScope.chatPullToRefreshItem(
 ) {
     // HarmonyOS target falls back to standard top-scroll load-earlier trigger.
 }
+
+internal actual fun Modifier.enableChatLazyListPrefetch(): Modifier = this
 
 @Composable
 internal actual fun ChatPlatformSelectionContainer(

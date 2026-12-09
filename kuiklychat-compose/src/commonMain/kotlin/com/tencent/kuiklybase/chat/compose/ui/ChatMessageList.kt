@@ -281,6 +281,8 @@ internal fun ChatMessageList(
     val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
 
     ChatMessageSelectionHost(enabled = config.enableMessageSelection, theme = theme, strings = strings, config = config, callbacks = callbacks, modifier = modifier.fillMaxSize()) { effectiveCallbacks ->
+    val nowMillis = remember(messages.size) { config.dateSeparatorClock.nowMillis() }
+
     Box(modifier = Modifier.fillMaxSize().pointerInput(onDismissKeyboard) {
                 awaitPointerEventScope {
                     while (true) {
@@ -302,7 +304,9 @@ internal fun ChatMessageList(
         LazyColumn(
             state = listState,
             beyondBoundsItemCount = config.beyondBoundsItemCount.coerceAtLeast(0),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .enableChatLazyListPrefetch(),
         ) {
             if (pullToRefreshActive) {
                 chatPullToRefreshItem(
@@ -331,6 +335,7 @@ internal fun ChatMessageList(
                 key = { _, message -> message.id },
                 contentType = { _, message ->
                     when {
+                        rendererRegistry.rendererFor(message) != null -> "custom_renderer"
                         message.containsSystemNotice -> "system_notice"
                         message.outgoing || message.author.id == controller.currentUser.id -> "user_message"
                         else -> "assistant_message"
@@ -340,8 +345,9 @@ internal fun ChatMessageList(
                 key(rawMessage.id) {
                     ChatMessageListItem(
                         rawMessage = rawMessage,
-                        index = index,
-                        messages = messages,
+                        previous = messages.getOrNull(index - 1),
+                        next = messages.getOrNull(index + 1),
+                        nowMillis = nowMillis,
                         controller = controller,
                         theme = theme,
                         strings = strings,
@@ -365,7 +371,9 @@ internal fun ChatMessageList(
         }
 
         if (showEmpty) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val nowMillis = remember(messages.size) { config.dateSeparatorClock.nowMillis() }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 slots.emptyContent?.invoke() ?: EmptyChatContent(strings, theme)
             }
         }

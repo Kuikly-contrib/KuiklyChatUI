@@ -18,8 +18,9 @@ import com.tencent.kuiklybase.chat.compose.core.systemNoticeOrNull
 @Composable
 internal fun ChatMessageListItem(
     rawMessage: ChatMessage,
-    index: Int,
-    messages: List<ChatMessage>,
+    previous: ChatMessage?,
+    next: ChatMessage?,
+    nowMillis: Long,
     controller: ChatController,
     theme: ChatTheme,
     strings: ChatStrings,
@@ -35,9 +36,6 @@ internal fun ChatMessageListItem(
     resolverAvailable: Boolean,
     reserveSenderNameSpace: Boolean,
 ) {
-    val previous = messages.getOrNull(index - 1)
-    val next = messages.getOrNull(index + 1)
-    val nowMillis = config.dateSeparatorClock.nowMillis()
     val dateLabel = resolveDateSeparatorLabel(
         previous = previous,
         current = rawMessage,

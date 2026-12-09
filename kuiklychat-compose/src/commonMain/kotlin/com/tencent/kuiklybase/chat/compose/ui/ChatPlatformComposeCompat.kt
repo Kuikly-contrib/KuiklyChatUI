@@ -3,6 +3,7 @@ package com.tencent.kuiklybase.chat.compose.ui
 import androidx.compose.runtime.Composable
 import com.tencent.kuikly.compose.foundation.lazy.LazyListScope
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
+import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
@@ -24,6 +25,8 @@ internal expect fun LazyListScope.chatPullToRefreshItem(
     theme: ChatTheme,
     strings: ChatStrings,
 )
+
+internal expect fun Modifier.enableChatLazyListPrefetch(): Modifier
 
 @Composable
 internal expect fun ChatPlatformSelectionContainer(

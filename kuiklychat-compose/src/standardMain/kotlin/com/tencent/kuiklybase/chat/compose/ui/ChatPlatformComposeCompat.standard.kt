@@ -10,6 +10,7 @@ import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
 import com.tencent.kuikly.compose.foundation.lazy.LazyListScope
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
+import com.tencent.kuikly.compose.foundation.lazy.enableLazyListPrefetch
 import com.tencent.kuikly.compose.foundation.text.selection.LocalTextSelectionColors
 import com.tencent.kuikly.compose.foundation.text.selection.TextSelectionColors
 import com.tencent.kuikly.compose.material3.PullToRefreshState
@@ -54,6 +55,8 @@ internal actual fun LazyListScope.chatPullToRefreshItem(
         PullLoadEarlierHeader(pullProgress, isRefreshing, refreshThreshold, theme, strings)
     }
 }
+
+internal actual fun Modifier.enableChatLazyListPrefetch(): Modifier = enableLazyListPrefetch(true)
 
 @Composable
 internal actual fun ChatPlatformSelectionContainer(
