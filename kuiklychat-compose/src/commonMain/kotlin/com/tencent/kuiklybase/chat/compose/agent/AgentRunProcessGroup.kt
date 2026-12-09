@@ -255,7 +255,7 @@ public fun AgentRunProcessGroupHeader(
             )
             isFailed -> AgentGlyphIcon(AgentGlyph.ERROR, theme.failed, 15.dp, Modifier.padding(end = 8.dp))
             isWarning -> AgentGlyphIcon(AgentGlyph.CLOCK, theme.warning, 15.dp, Modifier.padding(end = 8.dp))
-            group.state == AgentDisplayRunState.ENDED && group.outcome == AgentRunOutcome.COMPLETED ->
+            isEffectivelyCompleted(group) ->
                 AgentGlyphIcon(AgentGlyph.CHECK, theme.success, 15.dp, Modifier.padding(end = 8.dp))
             else -> AgentGlyphIcon(AgentGlyph.SPARKLES, theme.inkSoft, 15.dp, Modifier.padding(end = 8.dp))
         }
@@ -345,10 +345,14 @@ private fun AgentRunGroupInlineFooter(
     }
 }
 
+private fun isEffectivelyCompleted(group: AgentDisplayGroup): Boolean =
+    (group.state == AgentDisplayRunState.ENDED && group.outcome == AgentRunOutcome.COMPLETED) ||
+        (group.autoCollapsed && group.finalAnswerRecordId != null && group.warning == null)
+
 public fun buildAgentGroupLead(group: AgentDisplayGroup, strings: AgentStrings = AgentStrings.Default): String = when {
     group.warning != null -> group.warning
     group.state == AgentDisplayRunState.ACTIVE -> strings.executing
-    group.state == AgentDisplayRunState.ENDED && group.outcome == AgentRunOutcome.COMPLETED ->
+    isEffectivelyCompleted(group) ->
         if (group.finalAnswerRecordId == null && group.answerRecordIds.isEmpty()) strings.completedWithoutAnswer else strings.completed
     else -> strings.executionProcess
 }

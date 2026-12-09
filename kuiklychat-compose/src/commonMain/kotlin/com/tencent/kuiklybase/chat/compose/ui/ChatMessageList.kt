@@ -220,38 +220,12 @@ internal fun ChatMessageList(
         }
     }
 
-    var anchorMessageKey by remember(listState) { mutableStateOf<String?>(null) }
-    var anchorScrollOffset by remember(listState) { mutableIntStateOf(0) }
-    var pendingRestoreScroll by remember(listState) { mutableStateOf(false) }
-
-    LaunchedEffect(effectiveLoadingEarlier) {
-        if (effectiveLoadingEarlier) {
-            val messageIds = messages.map { it.id }
-            val visibleKeys = listState.layoutInfo.visibleItemsInfo.map { it.key }
-            val anchor = firstVisibleMessageKey(visibleKeys, messageIds)
-            anchorMessageKey = anchor
-            anchorScrollOffset = listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { it.key == anchor }
-                ?.offset
-                ?.let { (-it).coerceAtLeast(0) }
-                ?: listState.firstVisibleItemScrollOffset
-            pendingRestoreScroll = anchor != null
-        }
-    }
-
-    LaunchedEffect(messages.size, effectiveLoadingEarlier, topHeaderCount) {
-        if (!effectiveLoadingEarlier && pendingRestoreScroll) {
-            val messageIds = messages.map { it.id }
-            val targetIndex = lazyIndexOfMessageKey(messageIds, anchorMessageKey, topHeaderCount)
-                ?: anchorMessageKey?.let { lazyIndexOfNearestRemainingKey(messageIds, it, topHeaderCount) }
-            if (targetIndex != null) {
-                listState.scrollToItem(targetIndex, anchorScrollOffset)
-            }
-            pendingRestoreScroll = false
-            anchorMessageKey = null
-            anchorScrollOffset = 0
-        }
-    }
+    MaintainLoadEarlierScrollAnchor(
+        listState = listState,
+        messages = messages,
+        effectiveLoadingEarlier = effectiveLoadingEarlier,
+        topHeaderCount = topHeaderCount,
+    )
 
     LaunchedEffect(listState, onDismissKeyboard) {
         var wasScrolling = false
@@ -304,9 +278,7 @@ internal fun ChatMessageList(
         LazyColumn(
             state = listState,
             beyondBoundsItemCount = config.beyondBoundsItemCount.coerceAtLeast(0),
-            modifier = Modifier
-                .fillMaxSize()
-                .enableChatLazyListPrefetch(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             if (pullToRefreshActive) {
                 chatPullToRefreshItem(
@@ -371,9 +343,7 @@ internal fun ChatMessageList(
         }
 
         if (showEmpty) {
-            val nowMillis = remember(messages.size) { config.dateSeparatorClock.nowMillis() }
-
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 slots.emptyContent?.invoke() ?: EmptyChatContent(strings, theme)
             }
         }

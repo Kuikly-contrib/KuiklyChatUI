@@ -219,14 +219,19 @@ public object AgentRunTimelineGrouper {
                         AgentRunOutcome.FAILED, AgentRunOutcome.CANCELLED,
                         AgentRunOutcome.INTERRUPTED, AgentRunOutcome.UNKNOWN,
                     )
+                    val isHistoricalSuperseded = hasNextUserOrRun && state != AgentDisplayRunState.ACTIVE
                     val autoCollapsed = processRecords.isNotEmpty() &&
-                        state == AgentDisplayRunState.ENDED &&
-                        outcome == AgentRunOutcome.COMPLETED &&
-                        !hasAbnormalState &&
                         !hasPendingInteraction &&
-                        finalAnswerRecordId != null &&
                         foldState.viewMode != AgentFoldViewMode.VERBOSE &&
-                        eligibleTiming
+                        (
+                            (isHistoricalSuperseded && !hasAbnormalState) || (
+                                state == AgentDisplayRunState.ENDED &&
+                                    outcome == AgentRunOutcome.COMPLETED &&
+                                    !hasAbnormalState &&
+                                    finalAnswerRecordId != null &&
+                                    eligibleTiming
+                                )
+                            )
 
                     val isExpanded = when {
                         bucket.groupId in foldState.manuallyExpandedRuns -> true
