@@ -55,6 +55,7 @@ internal fun TextBubbleContent(
             append(it)
         }
     }
+    val isAgentBubbleFree = config.messageLayoutStyle == ChatMessageLayoutStyle.AGENT_ASSISTANT && !isMine
     val imageOnly = isImageOnlyMessage(message)
     val hasAttachments = message.parts.any { it is MessagePart.Attachment }
     val messageTap = if (!hasAttachments) {
@@ -63,9 +64,9 @@ internal fun TextBubbleContent(
         null
     }
     val bubbleModifier = modifier
-        .clip(shape)
+        .then(if (isAgentBubbleFree) Modifier else Modifier.clip(shape))
         .then(
-            if (imageOnly) {
+            if (imageOnly || isAgentBubbleFree) {
                 Modifier
             } else {
                 Modifier.background(Color(bubbleColor))
@@ -84,10 +85,10 @@ internal fun TextBubbleContent(
             }
         )
         .then(
-            if (imageOnly) {
-                Modifier
-            } else {
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            when {
+                imageOnly -> Modifier
+                isAgentBubbleFree -> Modifier.padding(vertical = 2.dp)
+                else -> Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
             }
         )
 
@@ -105,16 +106,36 @@ internal fun TextBubbleContent(
                     } else {
                         Modifier
                     }
+                    val selectionState = LocalChatSelectionState.current
                     Column(modifier = textGestureModifier) {
-                        TextPartContent(
-                            message = message,
-                            part = part,
-                            isMine = isMine,
-                            theme = theme,
-                            textRenderConfig = textRenderConfig,
-                            slots = slots,
-                            callbacks = callbacks,
-                        )
+                        if (selectionState.enabled) {
+                            ChatPlatformSelectionContainer(
+                                selectionColor = Color(theme.selectionColor),
+                                isSelecting = selectionState.selectingMessageId == message.id,
+                                onSelectionReady = { handle -> selectionState.onSelectionReady(message.id, handle) },
+                                onSelectionCancel = selectionState.onSelectionCancel,
+                            ) {
+                                TextPartContent(
+                                    message = message,
+                                    part = part,
+                                    isMine = isMine,
+                                    theme = theme,
+                                    textRenderConfig = textRenderConfig,
+                                    slots = slots,
+                                    callbacks = callbacks,
+                                )
+                            }
+                        } else {
+                            TextPartContent(
+                                message = message,
+                                part = part,
+                                isMine = isMine,
+                                theme = theme,
+                                textRenderConfig = textRenderConfig,
+                                slots = slots,
+                                callbacks = callbacks,
+                            )
+                        }
                     }
                 }
                 is MessagePart.Attachment -> {

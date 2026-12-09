@@ -24,7 +24,15 @@ public data class ChatTheme(
     val bubbleRadius: Float = 18f,
     val bubbleRadiusSmall: Float = 4f,
     val systemRadius: Float = 12f,
-    val contentPadding: Float = 12f
+    val contentPadding: Float = 12f,
+    val chipBackgroundColor: Long = 0xFFF3F4F6,
+    val chipBorderColor: Long = 0xFFE5E7EB,
+    val accentForegroundColor: Long = 0xFFFFFFFF,
+    val selectionColor: Long = 0xFF2563EB,
+    val surfaceMutedColor: Long = 0xFFF1F5F9,
+    val inkSoftColor: Long = 0xFF475569,
+    val successColor: Long = 0xFF16A34A,
+    val warningColor: Long = 0xFFD97706,
 ) {
     public companion object {
         public val Default: ChatTheme = ChatTheme()
@@ -39,6 +47,10 @@ public data class ChatStrings(
     val loadEarlier: String = "加载更早消息",
     val empty: String = "暂无消息",
     val retry: String = "重试",
+    val restoreDraft: String = "编辑",
+    val copy: String = "复制",
+    val selectText: String = "选择文本",
+    val copied: String = "已复制",
     val queued: String = "待发送",
     val partial: String = "内容不完整",
     val failed: String = "发送失败",

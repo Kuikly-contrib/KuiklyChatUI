@@ -11,9 +11,30 @@ import com.tencent.kuiklybase.chat.compose.core.ChatClock
 import com.tencent.kuiklybase.chat.compose.core.MessageGroupStatus
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 
+public enum class ChatComposerActionMode {
+    IDLE,
+    SEND,
+    STOP,
+}
+
+public data class ChatComposerActionState(
+    val mode: ChatComposerActionMode,
+    val enabled: Boolean,
+    val isGenerating: Boolean,
+    val isSending: Boolean,
+    val onSend: () -> Unit,
+    val onStop: () -> Unit,
+)
+
+public enum class ChatMessageLayoutStyle {
+    BUBBLE,
+    AGENT_ASSISTANT,
+}
+
 /** Replaceable content slots for the Compose Chat UI. */
 public data class ChatSlots(
     val emptyContent: (@Composable () -> Unit)? = null,
+    val initialLoadingContent: (@Composable () -> Unit)? = null,
     val messageContent: (@Composable (ChatMessage, MessageGroupStatus) -> Unit)? = null,
     val messageRowContent: (
         @Composable (
@@ -57,7 +78,13 @@ public data class ChatSlots(
     val errorBannerContent: (@Composable (String) -> Unit)? = null,
     /** Content above pending attachments, such as reply/edit headers. */
     val composerHeaderContent: (@Composable () -> Unit)? = null,
+    /** Content rendered inside the top of the composer card above attachments and input (e.g. queue banner). */
+    val composerAboveContent: (@Composable () -> Unit)? = null,
     val composerLeadingContent: (@Composable () -> Unit)? = null,
+    /** Bottom-left toolbar slot for [ChatComposerStyle.AGENT_CARD] (e.g. Agent/model selector chip). */
+    val composerToolbarLeadingContent: (@Composable () -> Unit)? = null,
+    /** Bottom-right toolbar slot rendered immediately before the send/stop button. */
+    val composerToolbarTrailingContent: (@Composable () -> Unit)? = null,
     val attachmentButtonContent: (
         @Composable (isPicking: Boolean, onClick: () -> Unit) -> Unit
     )? = null,
@@ -68,6 +95,21 @@ public data class ChatSlots(
         ) -> Unit
     )? = null,
     val composerTrailingContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+    /** Strongly typed replacement for [composerTrailingContent] with explicit action mode. */
+    val composerActionContent: (@Composable (ChatComposerActionState) -> Unit)? = null,
+    val attachmentSheetContent: (
+        @Composable (
+            visible: Boolean,
+            tiles: List<ChatAttachmentCommandTile>,
+            onSelect: (ChatAttachmentCommandTile) -> Unit,
+            onDismiss: () -> Unit,
+        ) -> Unit
+    )? = null,
+    /** Overlay content pinned at the top of [ChatScreen] above the message list. */
+    val topOverlayContent: (@Composable () -> Unit)? = null,
+    /** Floating overlay content anchored above the composer (e.g. pending interaction dock). */
+    val floatingOverlayContent: (@Composable () -> Unit)? = null,
+    val composerContent: (@Composable (onKeyboardHeightChange: (Float) -> Unit) -> Unit)? = null,
     val modifier: Modifier = Modifier
 ) {
     public companion object {
@@ -92,6 +134,9 @@ public data class ChatCallbacks(
         height: Float,
     ) -> Unit)? = null,
     val onRetryClick: ((ChatMessage) -> Unit)? = null,
+    val onRestoreDraftClick: ((ChatMessage) -> Unit)? = null,
+    val onLoadEarlier: (() -> Unit)? = null,
+    val onAtBottomChanged: ((Boolean) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
     val onCopyToClipboard: ((String) -> Unit)? = null,
     val onAvatarClick: ((ChatUser) -> Unit)? = null,
@@ -115,6 +160,10 @@ public data class ChatCallbacks(
     val attachmentCommandTiles: List<ChatAttachmentCommandTile> = emptyList(),
     val onAttachmentRequestError: ((Throwable) -> Unit)? = null,
     val onLinkClick: ((ChatMessage, String) -> Unit)? = null,
+    /** Optional host hook to stop an externally tracked Agent run from the composer stop button. */
+    val onStopGeneration: (() -> Unit)? = null,
+    /** Reports the composer's top Y coordinate in root window coordinates for floating overlays. */
+    val onComposerTopChanged: ((Float) -> Unit)? = null,
     @Deprecated(
         "Never wired; use ChatSlots.avatarContent until image-file media layer lands",
         level = DeprecationLevel.WARNING,
@@ -124,6 +173,12 @@ public data class ChatCallbacks(
     public companion object {
         public val Empty: ChatCallbacks = ChatCallbacks()
     }
+}
+
+public enum class ChatComposerStyle {
+    STANDARD,
+    FLOATING_CAPSULE,
+    AGENT_CARD,
 }
 
 public data class ChatScreenConfig(
@@ -157,6 +212,23 @@ public data class ChatScreenConfig(
      * safe-area inset. Keyboard avoidance is handled inside [ChatScreen].
      */
     val composerBottomInsetDp: Float = 0f,
+    val composerStyle: ChatComposerStyle = ChatComposerStyle.STANDARD,
+    /** Enables Kuikly native iOS 26+ liquid glass on floating/agent composers when supported. */
+    val enableLiquidGlass: Boolean = false,
+    /** Controls whether the composer allows submitting new messages (e.g. while host config loads). */
+    val composerAllowSubmit: Boolean = true,
+    /** Marks an externally tracked Agent run as active so the composer shows the stop action. */
+    val isExternalGenerating: Boolean = false,
+    /** Optional placeholder shown when [isExternalGenerating] is true. */
+    val composerPlaceholderWhenGenerating: String? = null,
+    /** Optional placeholder shown while sending. */
+    val composerPlaceholderWhenSending: String? = null,
+    val messageLayoutStyle: ChatMessageLayoutStyle = ChatMessageLayoutStyle.BUBBLE,
+    val topContentPaddingDp: Float = 0f,
+    val enablePullToLoadEarlier: Boolean = false,
+    val enableMessageSelection: Boolean = false,
+    val showScrollToBottomButton: Boolean = true,
+    val beyondBoundsItemCount: Int = 3,
 ) {
     public companion object {
         public val Default: ChatScreenConfig = ChatScreenConfig()

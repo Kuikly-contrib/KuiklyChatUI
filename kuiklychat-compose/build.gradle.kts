@@ -39,11 +39,14 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0-RC.2-KBA-003")
             }
         }
-        val androidMain by getting {
+        val standardMain by creating {
             dependsOn(commonMain)
         }
+        val androidMain by getting {
+            dependsOn(standardMain)
+        }
         val jsMain by getting {
-            dependsOn(commonMain)
+            dependsOn(standardMain)
         }
         val commonTest by getting {
             dependencies {
@@ -56,7 +59,7 @@ kotlin {
         val iosArm64Main by getting
         val iosSimulatorArm64Main by getting
         val iosMain by creating {
-            dependsOn(commonMain)
+            dependsOn(standardMain)
             iosX64Main.dependsOn(this)
             iosArm64Main.dependsOn(this)
             iosSimulatorArm64Main.dependsOn(this)
@@ -64,7 +67,7 @@ kotlin {
         val macosX64Main by getting
         val macosArm64Main by getting
         val macosMain by creating {
-            dependsOn(commonMain)
+            dependsOn(standardMain)
             macosX64Main.dependsOn(this)
             macosArm64Main.dependsOn(this)
         }

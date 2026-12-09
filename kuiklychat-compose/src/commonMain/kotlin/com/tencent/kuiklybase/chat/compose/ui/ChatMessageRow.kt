@@ -41,7 +41,7 @@ internal fun ChatMessageRow(
     content: @Composable () -> Unit,
     reserveSenderNameSpace: Boolean = false,
 ) {
-    val isMine = message.author.id == controller.currentUser.id
+    val isMine = message.outgoing || message.author.id == controller.currentUser.id
     val showAvatar = shouldShowAvatar(groupStatus, config.showAvatar, config.hideAvatarWhenGrouped)
     val reserveAvatarSpace = shouldReserveAvatarSpace(
         groupStatus,
@@ -66,7 +66,8 @@ internal fun ChatMessageRow(
         val leftAvatarInset = if (!isMine && (showAvatar || reserveAvatarSpace)) avatarInset else 0.dp
         val rightAvatarInset = if (isMine && (showAvatar || reserveAvatarSpace)) avatarInset else 0.dp
         val availableWidth = maxWidth - leftAvatarInset - rightAvatarInset
-        val bubbleMaxWidth = availableWidth * config.bubbleMaxWidthRatio
+        val isAgentFullWidth = config.messageLayoutStyle == ChatMessageLayoutStyle.AGENT_ASSISTANT && !isMine
+        val bubbleMaxWidth = if (isAgentFullWidth) availableWidth else availableWidth * config.bubbleMaxWidthRatio
 
         val bubbleColumnAlign = if (isMine) Alignment.End else Alignment.Start
 
@@ -137,6 +138,20 @@ internal fun ChatMessageRow(
                                 fontSize = theme.smallFontSize.sp,
                             )
                         }
+                        if (callbacks.onRestoreDraftClick != null) {
+                            ChatPressableText(
+                                enabled = true,
+                                onClick = { callbacks.onRestoreDraftClick.invoke(message) },
+                                modifier = Modifier.padding(start = 8.dp),
+                                onClickLabel = strings.restoreDraft,
+                            ) { _ ->
+                                Text(
+                                    text = strings.restoreDraft,
+                                    color = Color(theme.accentColor),
+                                    fontSize = theme.smallFontSize.sp,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -195,7 +210,7 @@ internal fun DefaultChatMessageRow(
         TextBubbleContent(
             message = message,
             groupStatus = groupStatus,
-            isMine = message.author.id == controller.currentUser.id,
+            isMine = message.outgoing || message.author.id == controller.currentUser.id,
             theme = theme,
             strings = strings,
             config = config,

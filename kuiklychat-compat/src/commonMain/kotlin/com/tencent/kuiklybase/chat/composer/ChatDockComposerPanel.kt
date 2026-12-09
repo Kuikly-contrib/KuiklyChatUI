@@ -1,14 +1,12 @@
 package com.tencent.kuiklybase.chat.composer
 
-import com.tencent.kuikly.core.base.Border
-import com.tencent.kuikly.core.base.BorderStyle
 import com.tencent.kuikly.core.base.BoxShadow
 import com.tencent.kuikly.core.base.Color
 import com.tencent.kuikly.core.base.ViewContainer
 import com.tencent.kuikly.core.base.attr.AccessibilityRole
+import com.tencent.kuikly.core.base.event.layoutFrameDidChange
 import com.tencent.kuikly.core.directives.vbind
 import com.tencent.kuikly.core.directives.vif
-import com.tencent.kuikly.core.layout.FlexAlign
 import com.tencent.kuikly.core.layout.FlexDirection
 import com.tencent.kuikly.core.views.Canvas
 import com.tencent.kuikly.core.views.Text
@@ -20,11 +18,9 @@ internal fun ChatDockComposerView.renderDock(container: ViewContainer<*, *>) {
     container.View {
         attr {
             flexDirectionColumn()
-            overflow(true)
             borderRadius(16f)
             backgroundColor(Color(ctx.dockAttr().config.theme.composerColor))
-            border(Border(0.5f, BorderStyle.SOLID, Color(0x00000000)))
-            boxShadow(BoxShadow(0f, 2f, 8f, Color(0x14000000)))
+            boxShadow(BoxShadow(0f, 3f, 12f, Color(0x18000000)))
         }
         vif({ ctx.dockAttr().previewCount > 0 }) {
             ctx.attachmentPreviews(this)
@@ -33,7 +29,7 @@ internal fun ChatDockComposerView.renderDock(container: ViewContainer<*, *>) {
         View {
             attr {
                 flexDirectionRow()
-                alignItems(FlexAlign.FLEX_END)
+                alignItemsCenter()
                 paddingLeft(4f)
                 paddingRight(4f)
                 paddingTop(DOCK_VERTICAL_PADDING)
@@ -70,26 +66,44 @@ private fun ChatDockComposerView.attachmentPreviews(container: ViewContainer<*, 
 
 private fun ChatDockComposerView.composerField(container: ViewContainer<*, *>) {
     val ctx = this
-    container.TextArea {
-        ref {
-            ctx.textAreaRef = it
-        }
+    container.View {
         attr {
-            val theme = ctx.dockAttr().config.theme
-            // Leave height/lines unset so TextArea's shadow measures actual glyphs and wrapping.
             flex(1f)
             marginLeft(8f)
             marginRight(8f)
             minHeight(DOCK_ACTION_SIZE)
-            maxHeight(composerMaxInputHeight(theme.fontSize))
-            fontSize(theme.fontSize)
-            lineHeight(composerInputLineHeight(theme.fontSize))
-            color(Color(theme.incomingTextColor))
-            placeholder(ctx.dockAttr().config.placeholder)
-            placeholderColor(Color(theme.placeholderColor))
-            returnKeyTypeSend()
+            flexDirectionRow()
+            alignItemsCenter()
         }
-        event { ctx.bindComposerEvents(this) }
+        event {
+            click { ctx.textAreaRef?.view?.focus() }
+        }
+        TextArea {
+            ref {
+                ctx.textAreaRef = it
+            }
+            attr {
+                val theme = ctx.dockAttr().config.theme
+                // Leave height/lines unset so TextArea's shadow measures actual glyphs and wrapping,
+                // while keeping minHeight at one placeholder line so the row centers it with icons.
+                flex(1f)
+                minHeight(composerEmptyInputHeight(theme.fontSize))
+                maxHeight(composerMaxInputHeight(theme.fontSize))
+                fontSize(theme.fontSize)
+                lineHeight(composerInputLineHeight(theme.fontSize))
+                color(Color(theme.incomingTextColor))
+                textAlignLeft()
+                placeholder(ctx.dockAttr().config.placeholder)
+                placeholderColor(Color(theme.placeholderColor))
+                returnKeyTypeSend()
+            }
+            event { ctx.bindComposerEvents(this) }
+            event {
+                layoutFrameDidChange { frame ->
+                    ctx.onInputFrameChanged(frame.height)
+                }
+            }
+        }
     }
 }
 

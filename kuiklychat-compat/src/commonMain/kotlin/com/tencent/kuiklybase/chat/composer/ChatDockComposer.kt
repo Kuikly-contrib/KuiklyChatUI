@@ -6,6 +6,7 @@ import com.tencent.kuikly.core.base.ComposeView
 import com.tencent.kuikly.core.base.ViewBuilder
 import com.tencent.kuikly.core.base.ViewContainer
 import com.tencent.kuikly.core.base.ViewRef
+import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.reactive.collection.ObservableList
 import com.tencent.kuikly.core.reactive.handler.observable
 import com.tencent.kuikly.core.reactive.handler.observableList
@@ -55,6 +56,7 @@ public class ChatDockComposerConfig {
     public var onPickAttachments: ((remaining: Int, accept: (List<MessagePart.Attachment>) -> Unit) -> Unit)? = null
     public var onPreviewAttachment: (String) -> Unit = {}
     public var onKeyboardHeightChange: (height: Float) -> Unit = {}
+    public var onKeyboardHeightChangeWithInputDelta: (height: Float, inputHeightDelta: Float) -> Unit = { _, _ -> }
 }
 
 public fun ViewContainer<*, *>.ChatDockComposer(
@@ -88,6 +90,7 @@ private fun ViewContainer<*, *>.addChatDockComposer(
 internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeEvent>() {
     internal fun dockAttr(): ChatDockComposerAttr = attr
     internal var textAreaRef: ViewRef<TextAreaView>? = null
+    internal var inputHeightDelta = 0f
     private val drafts = mutableListOf<MessagePart.Attachment>()
     private var pickScope: CoroutineScope? = null
     private var ignoreKeyboardLift = false
@@ -120,10 +123,24 @@ internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeE
                 marginLeft(16f)
                 marginRight(16f)
                 marginBottom(
-                    composerDockBottom(ctx.attr.keyboardHeight, ctx.attr.config.safeAreaBottom),
+                    if (ctx.attr.keyboardHeight > 0.5f) {
+                        0f
+                    } else {
+                        composerRestingBottom(ctx.attr.config.safeAreaBottom)
+                    },
                 )
             }
             ctx.renderDock(this)
+        }
+    }
+
+    internal fun onInputFrameChanged(height: Float) {
+        val delta = (height.coerceAtLeast(DOCK_ACTION_SIZE) - DOCK_ACTION_SIZE)
+            .coerceAtLeast(0f)
+        if (delta == inputHeightDelta) return
+        inputHeightDelta = delta
+        if (attr.keyboardHeight > 0.5f) {
+            attr.config.onKeyboardHeightChangeWithInputDelta(attr.keyboardHeight, delta)
         }
     }
 
@@ -159,6 +176,7 @@ internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeE
         if (next != attr.keyboardHeight) {
             attr.keyboardHeight = next
             attr.config.onKeyboardHeightChange(next)
+            attr.config.onKeyboardHeightChangeWithInputDelta(next, inputHeightDelta)
         }
     }
 
@@ -167,6 +185,7 @@ internal class ChatDockComposerView : ComposeView<ChatDockComposerAttr, ComposeE
         if (attr.keyboardHeight != 0f) {
             attr.keyboardHeight = 0f
             attr.config.onKeyboardHeightChange(0f)
+            attr.config.onKeyboardHeightChangeWithInputDelta(0f, inputHeightDelta)
         }
     }
 

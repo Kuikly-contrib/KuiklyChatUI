@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-08-05
+last_updated: 2026-12-09
 status: template
 owner: @kuikly-chat-team
 ---

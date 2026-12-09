@@ -109,6 +109,12 @@ private class AndroidLlmAttachmentPicker(
         }
 
     private fun launchPicker(source: LlmAttachmentSource) {
+        if (source == LlmAttachmentSource.CAMERA &&
+            activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        ) {
+            activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST)
+            return
+        }
         val intent = when (source) {
             LlmAttachmentSource.CAMERA -> {
                 val capture = createCameraCaptureFile(activity)
@@ -155,11 +161,14 @@ private class AndroidLlmAttachmentPicker(
                 discardCameraCapture(activity, cameraUri, cameraFile)
                 finish(emptyList(), null)
             } else {
-                resumeOnContextThread(runCatching {
-                    val attachments = listOfNotNull(readAttachment(cameraUri, source, 0))
-                    discardCameraCapture(activity, cameraUri, cameraFile)
-                    attachments
-                })
+                Thread({
+                    val result = runCatching {
+                        val attachments = listOfNotNull(readAndroidAttachment(activity, cameraUri, source, 0))
+                        discardCameraCapture(activity, cameraUri, cameraFile)
+                        attachments
+                    }
+                    resumeOnContextThread(result)
+                }, "kuikly-camera-attachment-read").start()
             }
             return true
         }
@@ -173,9 +182,12 @@ private class AndroidLlmAttachmentPicker(
             }
             data.data?.let { uri -> if (isEmpty()) add(uri) }
         }
-        resumeOnContextThread(runCatching {
-            uris.mapIndexedNotNull { index, uri -> readAttachment(uri, source, index) }
-        })
+        Thread({
+            val result = runCatching {
+                uris.mapIndexedNotNull { index, uri -> readAndroidAttachment(activity, uri, source, index) }
+            }
+            resumeOnContextThread(result)
+        }, "kuikly-attachment-read").start()
         return true
     }
 
@@ -199,81 +211,7 @@ private class AndroidLlmAttachmentPicker(
         })
     }
 
-    private fun readAttachment(
-        uri: android.net.Uri,
-        source: LlmAttachmentSource?,
-        index: Int
-    ): LlmAttachment? {
-        val bytes = runCatching {
-            activity.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        }.getOrNull() ?: return null
-        val mime = activity.contentResolver.getType(uri).orEmpty()
-        val name = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-            .ifEmpty { if (source == LlmAttachmentSource.PHOTO_LIBRARY) "image-$index" else "file-$index" }
-        val kind = when {
-            mime.startsWith("image/") -> LlmAttachmentKind.IMAGE
-            mime.startsWith("audio/") -> LlmAttachmentKind.AUDIO
-            else -> LlmAttachmentKind.FILE
-        }
-        val attachmentId = "android-file-${System.nanoTime()}-$index"
-        val thumbnail = if (kind == LlmAttachmentKind.IMAGE) createThumbnailJpeg(bytes) else null
-        return LlmAttachment(
-            id = attachmentId,
-            kind = kind,
-            name = name,
-            mimeType = mime,
-            bytesBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
-            thumbnailBase64 = thumbnail?.let { Base64.encodeToString(it, Base64.NO_WRAP) }.orEmpty(),
-            localPreviewUri = if (kind == LlmAttachmentKind.IMAGE) {
-                writePreviewFile(attachmentId, bytes)
-            } else {
-                ""
-            },
-            sizeBytes = bytes.size.toLong()
-        )
-    }
-
-    private fun createThumbnailJpeg(bytes: ByteArray): ByteArray? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        val sampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, THUMBNAIL_SIZE)
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-        return try {
-            ByteArrayOutputStream().use { output ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, output)
-                output.toByteArray()
-            }
-        } finally {
-            bitmap.recycle()
-        }
-    }
-
-    private fun writePreviewFile(id: String, jpeg: ByteArray): String {
-        return runCatching {
-            val dir = File(activity.cacheDir, "chat-previews").apply { mkdirs() }
-            val file = File(dir, "$id.jpg")
-            file.writeBytes(jpeg)
-            "file://${file.absolutePath}"
-        }.getOrDefault("")
-    }
-
-    private fun calculateSampleSize(width: Int, height: Int, targetSize: Int): Int {
-        var sampleSize = 1
-        while (width / (sampleSize * 2) >= targetSize &&
-            height / (sampleSize * 2) >= targetSize
-        ) {
-            sampleSize *= 2
-        }
-        return sampleSize
-    }
-
     companion object {
-        private const val THUMBNAIL_SIZE = 256
-        private const val THUMBNAIL_QUALITY = 78
-
         private const val REQUEST_CODE = 4821
         private const val CAMERA_PERMISSION_REQUEST = 4823
     }

@@ -1,3 +1,9 @@
+---
+last_updated: 2026-12-09
+status: implemented
+owner: @kuikly-chat-team
+---
+
 # Kuikly Chat 的 SSE 长连接与流式输出
 
 Kuikly Chat 现在按 [KuiklyUI PR #1639](https://github.com/Tencent-TDS/KuiklyUI/pull/1639)

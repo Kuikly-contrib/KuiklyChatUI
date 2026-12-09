@@ -1,7 +1,7 @@
 ---
 title: Kuikly Chat UI SDK 重构设计：Compose DSL 优先
 status: in_progress
-last_updated: 2026-09-23
+last_updated: 2026-12-09
 ---
 
 # Kuikly Chat UI SDK 重构设计：Compose DSL 优先

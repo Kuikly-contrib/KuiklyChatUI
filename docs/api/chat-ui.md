@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.0.7` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.2.5` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.0.7-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.0.7-2.1.21`. HarmonyOS uses `1.0.7-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.2.5-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.2.5-2.1.21`. HarmonyOS uses `1.2.5-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -24,6 +24,8 @@ owner: @kuikly-chat-team
   - [ChatWelcomeState](#chatwelcomestate)
 - [Kuikly Compose DSL](#kuikly-compose-dsl)
   - [ChatScreen](#chatscreen)
+  - [ChatAgentComposer](#chatagentcomposer)
+  - [ChatLiquidGlass](#chatliquidglass)
 - [ChatMessage](#chatmessage)
 - [Additional Public API](#additional-public-api)
 - [Complete Public Surface](#complete-public-surface)
@@ -188,6 +190,8 @@ Bottom input used inside `ChatControllerSession`. Hosts can also place it themse
 | `attachmentSource` | config | `LlmAttachmentSource` | no | Default `PHOTO_LIBRARY`. |
 | `attachmentPicker` | config | `LlmAttachmentPicker?` | no | Host-owned picker; enables the add button. |
 | `sending` | config | `() -> Boolean` | no | Return an observable-backed value so the button switches to stop. |
+| `draftText` | config | `() -> String` | no | Supplies the text used when the send button is pressed. |
+| `onDraftTextChange` | config | `(String) -> Unit` | no | Receives input edits; pair with `ChatController.setDraft()` for a host-owned draft. |
 | `onSend` | config | `(String, List<MessagePart.Attachment>) -> Boolean` | no | Return whether the send was accepted. |
 | `onStop` | config | `() -> Unit` | no | Stop control. |
 | `attachmentTitle` / `cameraLabel` / `galleryLabel` | config | `String` | no | Labels for the attachment sheet. |
@@ -196,11 +200,14 @@ Bottom input used inside `ChatControllerSession`. Hosts can also place it themse
 | `maxTextLength` | config | `Int?` | no | Maximum draft characters; values are safely trimmed. |
 | `autofocus` | config | `Boolean` | no | Requests composer focus on first render (Compose). |
 | `onKeyboardHeightChange` | config | `(Float) -> Unit` | no | Receives keyboard height changes. |
+| `useInternalKeyboardLift` | config | `Boolean` | no | Default `true`; set `false` when the host positions the dock itself. |
 
 ```kotlin
 ChatDockComposer {
     placeholder = "输入消息"
     sending = { controller.state.isSending }
+    draftText = { controller.state.draftText }
+    onDraftTextChange = { controller.setDraft(it) }
     onSend = { text, attachments -> controller.sendMessage(text, attachments) }
     onStop = { controller.dispatch(ChatIntent.StopGeneration) }
 }
@@ -254,7 +261,34 @@ ChatScreen(
 )
 ```
 
-`ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer limits, bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer, and message-content slots. See the source and the [complete public surface](#complete-public-surface) for every declaration.
+`ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer style (`STANDARD`, `FLOATING_CAPSULE`, `AGENT_CARD`), liquid glass (`enableLiquidGlass`), external Agent run state (`isExternalGenerating`, `composerAllowSubmit`, generating/sending placeholders), bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer (`composerHeaderContent`, `composerAboveContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `pendingAttachmentsContent`, `errorBannerContent`), and message-content slots. `ChatCallbacks` additionally exposes `onStopGeneration` and `onComposerTopChanged` for Agent sessions and floating overlays.
+
+### ChatAgentComposer
+
+Agent-oriented two-row rounded card composer (`RoundedCornerShape(22.dp)`) used automatically when `ChatScreenConfig.composerStyle == ChatComposerStyle.AGENT_CARD`, and also exposed directly for hosts with custom conversation shells.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `controller` | argument | `ChatController` | yes | State owner for draft text, draft attachments, sending state, and errors. |
+| `theme` | argument | `ChatTheme` | no | Colors and font scale. Default `ChatTheme.Default`. |
+| `strings` | argument | `ChatStrings` | no | Localized labels and default placeholder. Default `ChatStrings.Default`. |
+| `config` | argument | `ChatScreenConfig` | no | Controls `enableLiquidGlass`, `composerAllowSubmit`, `isExternalGenerating`, placeholders, `maxLines`, `maxTextLength`, and `composerBottomInsetDp`. |
+| `slots` | argument | `ChatSlots` | no | Supports `composerHeaderContent`, `composerAboveContent`, `pendingAttachmentsContent`, `attachmentButtonContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `composerTrailingContent`, and `errorBannerContent`. |
+| `callbacks` | argument | `ChatCallbacks` | no | Supports `onTextChanged`, `onAttachmentRequest`, `pickAttachmentsFromCommand`, `attachmentCommandTiles`, `onStopGeneration`, and `onComposerTopChanged`. |
+| `keyboardVisible` | argument | `Boolean` | no | Initial keyboard visibility hint. Default `false`. |
+| `onKeyboardHeightChange` | argument | `(Float) -> Unit` | no | Receives keyboard height updates from `keyboardHeightChange`. |
+| `modifier` | argument | `Modifier` | no | Outer container modifier. Default `Modifier`. |
+
+### ChatLiquidGlass
+
+Helper APIs for Kuikly native iOS 26+ liquid glass adaptation in Compose UI.
+
+| Declaration | Description |
+|-------------|-------------|
+| `isChatLiquidGlassSupported(): Boolean` | Returns `PlatformUtils.isLiquidGlassSupported()` (true on iOS 26+ with Kuikly 2.5+, false on Android/older iOS/HarmonyOS). |
+| `Modifier.chatLiquidGlass(style, tintColor, interactive, enable): Modifier` | Applies native `liquidGlass(...)` only when `enable && isChatLiquidGlassSupported()`. Do not nest `chatLiquidGlass`, and use `Color.Transparent` as surface fill when enabled. |
 
 ---
 
@@ -298,7 +332,8 @@ The host-facing entries above share `ChatController`. Other public groups are:
 
 - Conversation storage: `ChatConversationStore`, `MemoryChatConversationStore`, `ChatConversationSummary`, `ChatConversationDirectory`, `ChatConversationHost`, plus `ChatController.showConversation()` / `regenerateReply()`.
 - Kuikly DSL session and channel helpers: `sessionChatMessage()`, `ChatMessageHelper`, `ChatWelcomeStateConfig`, `ChatSuggestionBar()`, `ChatChannelList()`, `ChatChannelHeader()`, `ChatChannelMemberList()`, and the channel config/slot/theme types.
-- Compose extension points: `ChatSlots`, `ChatCallbacks`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `MessageRendererRegistry`, `defaultChatRendererRegistry()`, and media/cache helpers.
+- Compose extension points: `ChatSlots`, `ChatCallbacks`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `MessageRendererRegistry`, `defaultChatRendererRegistry()`, `ChatBottomSheet`, and media/cache helpers.
+- Agent components (`compose.agent`): `AgentRunTimelineGrouper`, `AgentCardTimelineStateReducer`, `AgentStrings`, `AgentSessionCard`, `AgentRunProcessGroupSection`, `AgentInteractionCard`, `AgentInteractionDock`, `AgentCommandPaletteSheet`, `AgentContextUsage`.
 - KuiklyAI provider layer: `LlmProvider`, `LlmTransport`, `SseDecoder`, `LlmChatMessage`. `LlmChatController` / `rememberLlmChatController()` are legacy convenience wrappers; the recommended UI state entry is `ChatController`.
 - Preview / Mock in `:kuiklychat-testing`: `ChatPreviewData` and `MockChatRepository`.
 

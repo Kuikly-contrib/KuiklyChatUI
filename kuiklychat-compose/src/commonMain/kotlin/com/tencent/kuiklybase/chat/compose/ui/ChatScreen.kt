@@ -14,6 +14,7 @@ import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
+import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.unit.dp
@@ -36,7 +37,11 @@ public fun ChatScreen(
     callbacks: ChatCallbacks = ChatCallbacks.Empty,
     mediaConfig: ChatMediaConfig = ChatMediaConfig.Default,
     textRenderConfig: ChatTextRenderConfig = ChatTextRenderConfig.Default,
-    rendererRegistry: MessageRendererRegistry = defaultChatRendererRegistry()
+    rendererRegistry: MessageRendererRegistry = defaultChatRendererRegistry(),
+    listState: LazyListState = remember(controller) { LazyListState() },
+    conversationKey: String = "",
+    isLoadingInitial: Boolean = false,
+    loadingEarlier: Boolean = false,
 ) {
     ChatScreenContent(
         controller = controller,
@@ -50,6 +55,10 @@ public fun ChatScreen(
         mediaConfig = mediaConfig,
         textRenderConfig = textRenderConfig,
         rendererRegistry = rendererRegistry,
+        listState = listState,
+        conversationKey = conversationKey,
+        isLoadingInitial = isLoadingInitial,
+        loadingEarlier = loadingEarlier,
     )
 }
 
@@ -67,7 +76,11 @@ public fun ChatScreen(
     callbacks: ChatCallbacks = ChatCallbacks.Empty,
     mediaConfig: ChatMediaConfig = ChatMediaConfig.Default,
     textRenderConfig: ChatTextRenderConfig = ChatTextRenderConfig.Default,
-    rendererRegistry: MessageRendererRegistry = defaultChatRendererRegistry()
+    rendererRegistry: MessageRendererRegistry = defaultChatRendererRegistry(),
+    listState: LazyListState = remember(controller) { LazyListState() },
+    conversationKey: String = "",
+    isLoadingInitial: Boolean = false,
+    loadingEarlier: Boolean = false,
 ) {
     require(userResolution.cacheNamespace.isNotBlank()) {
         "ChatUserResolutionConfig.cacheNamespace must not be blank"
@@ -84,6 +97,10 @@ public fun ChatScreen(
         mediaConfig = mediaConfig,
         textRenderConfig = textRenderConfig,
         rendererRegistry = rendererRegistry,
+        listState = listState,
+        conversationKey = conversationKey,
+        isLoadingInitial = isLoadingInitial,
+        loadingEarlier = loadingEarlier,
     )
 }
 
@@ -101,9 +118,12 @@ private fun ChatScreenContent(
     mediaConfig: ChatMediaConfig,
     textRenderConfig: ChatTextRenderConfig,
     rendererRegistry: MessageRendererRegistry,
+    listState: LazyListState,
+    conversationKey: String,
+    isLoadingInitial: Boolean,
+    loadingEarlier: Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    val listState = remember(controller) { LazyListState() }
     val scrollState = remember(listState, scope) { ChatListScrollState(listState, scope) }
 
     val ownedCache = if (userResolution != null && userResolution.cache == null) {
@@ -140,33 +160,79 @@ private fun ChatScreenContent(
                 slots = slots,
                 callbacks = callbacks
             )
-            ChatMessageList(
-                controller = controller,
-                scrollState = scrollState,
-                theme = theme,
-                strings = strings,
-                config = config,
-                slots = slots,
-                callbacks = callbacks,
-                textRenderConfig = textRenderConfig,
-                mediaRuntime = mediaRuntime,
-                rendererRegistry = rendererRegistry,
-                userResolution = userResolution,
-                userCache = cache,
-                latestResolver = latestResolver,
-                resolverAvailable = resolverAvailable,
-                onDismissKeyboard = dismissKeyboard,
-                modifier = Modifier.weight(1f)
-            )
-            ChatComposer(
-                controller = controller,
-                theme = theme,
-                strings = strings,
-                config = config,
-                slots = slots,
-                callbacks = callbacks,
-                onKeyboardHeightChange = { keyboardHeight = it },
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                ChatMessageList(
+                    controller = controller,
+                    scrollState = scrollState,
+                    theme = theme,
+                    strings = strings,
+                    config = config,
+                    slots = slots,
+                    callbacks = callbacks,
+                    textRenderConfig = textRenderConfig,
+                    mediaRuntime = mediaRuntime,
+                    rendererRegistry = rendererRegistry,
+                    userResolution = userResolution,
+                    userCache = cache,
+                    latestResolver = latestResolver,
+                    resolverAvailable = resolverAvailable,
+                    conversationKey = conversationKey,
+                    isLoadingInitial = isLoadingInitial,
+                    loadingEarlier = loadingEarlier,
+                    onDismissKeyboard = dismissKeyboard,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (slots.floatingOverlayContent != null) {
+                    Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                        slots.floatingOverlayContent.invoke()
+                    }
+                }
+            }
+            when {
+                slots.composerContent != null -> {
+                    slots.composerContent.invoke { keyboardHeight = it }
+                }
+                config.composerStyle == ChatComposerStyle.AGENT_CARD -> {
+                    ChatAgentComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        keyboardVisible = keyboardHeight > 0.5f,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
+                config.composerStyle == ChatComposerStyle.FLOATING_CAPSULE -> {
+                    ChatFloatingComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        keyboardVisible = keyboardHeight > 0.5f,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
+                else -> {
+                    ChatComposer(
+                        controller = controller,
+                        theme = theme,
+                        strings = strings,
+                        config = config,
+                        slots = slots,
+                        callbacks = callbacks,
+                        onKeyboardHeightChange = { keyboardHeight = it },
+                    )
+                }
+            }
+        }
+        if (slots.topOverlayContent != null) {
+            Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                slots.topOverlayContent.invoke()
+            }
         }
     }
 }

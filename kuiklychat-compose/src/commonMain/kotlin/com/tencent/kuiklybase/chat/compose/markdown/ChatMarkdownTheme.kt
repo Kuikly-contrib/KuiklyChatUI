@@ -8,10 +8,35 @@ import com.tencent.kuikly.compose.ui.text.font.FontFamily
 import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
+import com.tencent.kuiklybase.markdown.model.DefaultMarkdownCodeHighlighter
 import com.tencent.kuiklybase.markdown.model.DefaultMarkdownColors
 import com.tencent.kuiklybase.markdown.model.DefaultMarkdownTypography
+import com.tencent.kuiklybase.markdown.model.MarkdownCodeHighlightColors
+import com.tencent.kuiklybase.markdown.model.MarkdownCodeHighlighter
 import com.tencent.kuiklybase.markdown.model.MarkdownColors
 import com.tencent.kuiklybase.markdown.model.MarkdownTypography
+
+private val DARK_SURFACE_CODE_BG = Color(0x14FFFFFF)
+private val DARK_SURFACE_INLINE_CODE_BG = Color(0x24FFFFFF)
+private val DARK_SURFACE_LINE = Color(0x33FFFFFF)
+private val DARK_SURFACE_TABLE_BG = Color(0x14FFFFFF)
+private val DARK_SURFACE_TABLE_HEADER = Color(0x24FFFFFF)
+private val LIGHT_CODE_BG = Color(0xFFF1F3F6)
+private val LIGHT_INLINE_CODE_BG = Color(0xFFECEFF3)
+private val LIGHT_TABLE_BG = Color(0xFFFAFAFA)
+private val LIGHT_TABLE_HEADER = Color(0xFFF1F5F9)
+private val DEFAULT_SYNTAX = Color(0xFFADB5BF)
+
+internal val DEFAULT_CHAT_MARKDOWN_HIGHLIGHTER: MarkdownCodeHighlighter = DefaultMarkdownCodeHighlighter(
+    MarkdownCodeHighlightColors(
+        keyword = DEFAULT_SYNTAX,
+        string = DEFAULT_SYNTAX,
+        number = DEFAULT_SYNTAX,
+        comment = DEFAULT_SYNTAX,
+        annotation = DEFAULT_SYNTAX,
+        punctuation = DEFAULT_SYNTAX,
+    ),
+)
 
 internal data class ChatMarkdownStyle(
     val colors: MarkdownColors,
@@ -23,15 +48,23 @@ internal fun chatMarkdownStyle(
     isMine: Boolean,
 ): ChatMarkdownStyle {
     val textColor = Color(if (isMine) theme.outgoingTextColor else theme.incomingTextColor)
-    val linkColor = Color(if (isMine) 0xFFE0E7FF else theme.accentColor)
-    val body = TextStyle(color = textColor, fontSize = theme.fontSize.sp)
+    val isDarkSurface = isMine && theme.outgoingTextColor == 0xFFFFFFFF
+    val linkColor = Color(if (isDarkSurface) 0xFFE0E7FF else theme.accentColor)
+    val bodyFontSize = maxOf(14f, theme.fontSize)
+    val body = TextStyle(
+        color = textColor,
+        fontSize = bodyFontSize.sp,
+        lineHeight = (bodyFontSize + 7f).sp,
+    )
     val code = body.copy(
         fontFamily = FontFamily.Monospace,
-        fontSize = (theme.fontSize - 1f).sp,
+        fontSize = (bodyFontSize - 1f).sp,
+        lineHeight = (bodyFontSize + 5f).sp,
     )
     fun heading(scale: Float, weight: FontWeight) = body.copy(
-        fontSize = (theme.fontSize * scale).sp,
+        fontSize = (bodyFontSize * scale).sp,
         fontWeight = weight,
+        lineHeight = (bodyFontSize * scale + 6f).sp,
     )
     return ChatMarkdownStyle(
         colors = DefaultMarkdownColors(
@@ -39,25 +72,25 @@ internal fun chatMarkdownStyle(
             codeText = textColor,
             inlineCodeText = textColor,
             linkText = linkColor,
-            codeBackground = Color(if (isMine) 0x33FFFFFF else 0xFFF5F5F5),
-            inlineCodeBackground = Color(if (isMine) 0x44FFFFFF else 0xFFE8E8E8),
-            dividerColor = Color(if (isMine) 0x55FFFFFF else theme.borderColor),
+            codeBackground = if (isDarkSurface) DARK_SURFACE_CODE_BG else LIGHT_CODE_BG,
+            inlineCodeBackground = if (isDarkSurface) DARK_SURFACE_INLINE_CODE_BG else LIGHT_INLINE_CODE_BG,
+            dividerColor = if (isDarkSurface) DARK_SURFACE_LINE else Color(theme.borderColor),
             tableText = textColor,
-            tableBackground = Color(if (isMine) 0x33FFFFFF else 0xFFFAFAFA),
-            tableHeaderBackground = Color(if (isMine) 0x22FFFFFF else 0xFFF1F5F9),
-            tableStroke = Color(if (isMine) 0x55FFFFFF else theme.borderColor),
+            tableBackground = if (isDarkSurface) DARK_SURFACE_TABLE_BG else LIGHT_TABLE_BG,
+            tableHeaderBackground = if (isDarkSurface) DARK_SURFACE_TABLE_HEADER else LIGHT_TABLE_HEADER,
+            tableStroke = if (isDarkSurface) DARK_SURFACE_LINE else Color(theme.borderColor),
         ),
         typography = DefaultMarkdownTypography(
-            h1 = heading(1.5f, FontWeight.Bold),
-            h2 = heading(1.35f, FontWeight.Bold),
-            h3 = heading(1.2f, FontWeight.Bold),
-            h4 = heading(1.1f, FontWeight.SemiBold),
+            h1 = heading(1.35f, FontWeight.Bold),
+            h2 = heading(1.22f, FontWeight.Bold),
+            h3 = heading(1.12f, FontWeight.Bold),
+            h4 = heading(1.05f, FontWeight.SemiBold),
             h5 = heading(1f, FontWeight.SemiBold),
             h6 = heading(1f, FontWeight.SemiBold),
             text = body,
             code = code,
             inlineCode = code,
-            quote = body,
+            quote = body.copy(color = textColor),
             paragraph = body,
             ordered = body,
             bullet = body,
