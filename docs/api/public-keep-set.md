@@ -10,7 +10,7 @@ owner: @kuikly-chat-team
 `scripts/check-public-api.sh` 会阻断新增 public 声明，并在收口后要求同步删除基线行。
 各库模块（含 Ohos `build.ohos.gradle.kts`）默认严格 `explicitApi()`；`scripts/check-layer-deps.sh` 规则 14 阻断 Warning 模式与属性开关。规则 17 阻断伞形 `api()` testing。
 
-**当前发布线是 1.0.x（当前 1.1.3），但 dump 仍是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
+**当前发布线是 1.0.x（当前 1.2.5），但 dump 仍是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
 
 发布构件：
 
@@ -62,3 +62,7 @@ Stable 候选仍受 `explicitApi()` 和 baseline dump 约束；文本 dump 不�
 2. `MessagePart.AgentCardContent` 先保持，不要加深；中期再考虑 `Custom` 或可选模块。
 3. 文本 dump 换成 binary / Native 导出 ABI 清单：以后再做。
 4. 工蜂已接 layer + Android + iosSimulatorArm64 + 一个 Ohos 库编译；全 Native target 与发布流水线仍待宿主 CI 扩容。
+
+### 1.2.1 新增 Public Keep-Set 说明
+- `compose.agent.*`: `AgentRunTimelineGrouper`、`AgentCardTimelineStateReducer`、`AgentStrings`、`AgentInteractionDock`、`AgentGroupedTimeline`、`AgentTimelineDisplayRow`、`AgentFoldTiming`、`AgentFoldedReplies`、`AgentFoldViewMode`。
+- `compose.ui.*`: `ChatBottomSheet`；`ChatScreen` 新增 `listState` / `conversationKey` / `isLoadingInitial` / `loadingEarlier`；`ChatSlots` 新增 `topOverlayContent` / `floatingOverlayContent`。

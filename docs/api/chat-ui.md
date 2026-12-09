@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.1.3` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.2.5` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.1.3-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.1.3-2.1.21`. HarmonyOS uses `1.1.3-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.2.5-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.2.5-2.1.21`. HarmonyOS uses `1.2.5-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -332,7 +332,8 @@ The host-facing entries above share `ChatController`. Other public groups are:
 
 - Conversation storage: `ChatConversationStore`, `MemoryChatConversationStore`, `ChatConversationSummary`, `ChatConversationDirectory`, `ChatConversationHost`, plus `ChatController.showConversation()` / `regenerateReply()`.
 - Kuikly DSL session and channel helpers: `sessionChatMessage()`, `ChatMessageHelper`, `ChatWelcomeStateConfig`, `ChatSuggestionBar()`, `ChatChannelList()`, `ChatChannelHeader()`, `ChatChannelMemberList()`, and the channel config/slot/theme types.
-- Compose extension points: `ChatSlots`, `ChatCallbacks`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `MessageRendererRegistry`, `defaultChatRendererRegistry()`, and media/cache helpers.
+- Compose extension points: `ChatSlots`, `ChatCallbacks`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `MessageRendererRegistry`, `defaultChatRendererRegistry()`, `ChatBottomSheet`, and media/cache helpers.
+- Agent components (`compose.agent`): `AgentRunTimelineGrouper`, `AgentCardTimelineStateReducer`, `AgentStrings`, `AgentSessionCard`, `AgentRunProcessGroupSection`, `AgentInteractionCard`, `AgentInteractionDock`, `AgentCommandPaletteSheet`, `AgentContextUsage`.
 - KuiklyAI provider layer: `LlmProvider`, `LlmTransport`, `SseDecoder`, `LlmChatMessage`. `LlmChatController` / `rememberLlmChatController()` are legacy convenience wrappers; the recommended UI state entry is `ChatController`.
 - Preview / Mock in `:kuiklychat-testing`: `ChatPreviewData` and `MockChatRepository`.
 

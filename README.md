@@ -1,37 +1,51 @@
 # KuiklyChat
 
-基于 [KuiklyUI](https://github.com/Tencent-TDS/KuiklyUI) 跨端框架构建的聊天 UI 组件库，支持 Android、iOS、鸿蒙、JS / macOS。
+基于 [KuiklyUI](https://github.com/Tencent-TDS/KuiklyUI) 构建的跨端聊天与 AI Agent UI 组件库，支持 **Android、iOS、HarmonyOS、JS 与 macOS**。
 
-> 当前版本是 `1.1.3`。宿主按下面的模块依赖；接入和使用示例见 [`docs/api/usage.md`](docs/api/usage.md)，参数说明见 [`docs/api/chat-ui.md`](docs/api/chat-ui.md)。
+> 当前版本：**`1.2.5`**（标准平台 `1.2.5-2.1.21` · 鸿蒙 `1.2.5-2.0.21-KBA-010`）。详细接入示例见 [`docs/api/usage.md`](docs/api/usage.md)，完整 API 参考见 [`docs/api/chat-ui.md`](docs/api/chat-ui.md)。
 
 <div align="center">
-  <img src="assets/chat.png" alt="聊天界面" width="220">
-  <img src="assets/ai_chat.png" alt="AI 聊天" width="220">
-  <img src="assets/a2ui.png" alt="A2UI 卡片" width="220">
+  <img src="assets/chat.png" alt="聊天界面" width="200">
+  <img src="assets/ai_chat.png" alt="AI 流式对话" width="200">
+  <img src="assets/chat-agent-card.jpg" alt="Agent 卡片" width="200">
+  <img src="assets/a2ui.png" alt="A2UI 卡片" width="200">
 </div>
 
-## 模块
+---
 
-| 模块 | Maven 坐标 | 内容 |
-|------|------------|------|
-| 模型与 `ChatController` | `com.tencent.kuiklybase:kuiklychat-core` | `ChatMessage`、`AgentCard`、发送与流式状态 |
-| Compose Chat UI | `com.tencent.kuiklybase:kuiklychat-compose` | `ChatScreen`。传递 `kuiklychat-core` |
-| Kuikly DSL 会话页 | `com.tencent.kuiklybase:kuiklychat-compat` | `ChatControllerSession`、频道列表、输入区。传递 `core` 和 `ai` |
-| KuiklyAI | `com.tencent.kuiklybase:kuiklychat-ai` | `LlmProvider` provider 能力层；`LlmChatController` 仅历史封装 |
-| Preview / Mock | `com.tencent.kuiklybase:kuiklychat-testing` | 显式依赖，UI 模块不会带上它 |
-| Android 图片与字节缓存 | `com.tencent.kuiklybase:KuiklyChatAndroid` | 见 [`KuiklyChatAndroid/README.md`](KuiklyChatAndroid/README.md) |
+## 核心特性
 
-版本后缀跟 Kotlin 版本走：标准平台 `1.1.3-2.1.21`，鸿蒙 `1.1.3-2.0.21-KBA-010`。
+- **后端解耦（Backend-Agnostic）**：`ChatController` + `ChatMessageSender` 作为唯一状态源，不绑定后端协议，可自由对接 SSE、WebSocket、AG-UI 或本地数据源。
+- **AI 与 Agent 原生支持（GenAI & Agent Ready）**：内置流式输出、`STREAMING_PARTIAL` 断线保护、离线发送队列与恢复，以及 `AgentSessionCard`、`AgentRunProcessGroupSection`、`AgentInteractionDock`、`AgentCommandPaletteSheet` 等 Agent 运行态与审批组件。
+- **双渲染入口（Dual UI）**：同时提供 Kuikly Compose DSL（`ChatScreen`）与 Kuikly DSL（`ChatControllerSession`），共享同一套 `ChatController` 与消息模型。
+- **高度可定制（Customizable）**：支持通过 `ChatTheme`、`ChatSlots`、`ChatCallbacks`、`ChatScreenConfig` 与 `MessageRendererRegistry` 定制主题、插槽与任意消息卡片；内置 iOS 液态玻璃（`ChatLiquidGlass`）与可拖拽底部弹窗（`ChatBottomSheet`）。
+- **富媒体与 Markdown**：Compose 侧内置公开版 `com.tencent.kuiklybase:markdown:0.4.4`（鸿蒙 `0.4.4-ohos`），支持附件缩略条（`ChatAttachmentFilmstrip`）、长按选择复制与引用回复。
+- **跨端一致（Cross-Platform）**：一套 Kotlin Multiplatform 代码运行于 Android、iOS、HarmonyOS、JS 与 macOS。
 
-宿主只需依赖 ChatUI 模块。Compose Chat UI 内部使用外网公开的 `com.tencent.kuiklybase:markdown:0.4.4`（鸿蒙 `0.4.4-ohos`），Kuikly DSL 会话页内部使用 `com.tencent.kuiklybase:KuiklyMarkdown:1.0.6-2.1.21`；这些实现依赖会随发布 POM / Gradle module 自动传递，不需要在宿主 `dependencies` 中手写。只有 Compose 组件和 DSL 组件同时接入时才加 Android `org.jetbrains:markdown` 排除；只用一套 UI 时不需要。示例见 [`docs/api/usage.md`](docs/api/usage.md)。
+---
 
-## 接入指南
+## 模块与坐标
+
+| 模块 | Maven 坐标 | 职责说明 |
+|------|------------|----------|
+| 核心模型与状态 | `com.tencent.kuiklybase:kuiklychat-core` | `ChatMessage`、`AgentCard`、`ChatController`、发送队列与流式状态 |
+| Compose Chat UI | `com.tencent.kuiklybase:kuiklychat-compose` | `ChatScreen`、Agent 组件、液态玻璃与底部弹窗（自动传递 `kuiklychat-core`） |
+| Kuikly DSL 会话页 | `com.tencent.kuiklybase:kuiklychat-compat` | `ChatControllerSession`、频道列表、输入区（自动传递 `core` 与 `ai`） |
+| KuiklyAI 能力层 | `com.tencent.kuiklybase:kuiklychat-ai` | `LlmProvider`、`SseDecoder` 等 Provider 能力层 |
+| Preview / Mock | `com.tencent.kuiklybase:kuiklychat-testing` | `ChatPreviewData`、`MockChatRepository`（需显式依赖） |
+| Android 原生缓存 | `com.tencent.kuiklybase:KuiklyChatAndroid` | Android 图片与字节缓存，见 [`KuiklyChatAndroid/README.md`](KuiklyChatAndroid/README.md) |
+
+> **传递依赖说明**：`kuiklychat-compose` 会自动传递公开版 `com.tencent.kuiklybase:markdown:0.4.4`（鸿蒙 `0.4.4-ohos`），`kuiklychat-compat` 会自动传递 `com.tencent.kuiklybase:KuiklyMarkdown:1.0.6-2.1.21`，宿主**无需手写** Markdown 依赖。仅当 Compose 与 DSL 两套组件同时接入 Android 宿主时，需按 [`docs/api/usage.md`](docs/api/usage.md) 排除重复的 `org.jetbrains:markdown`。
+
+---
+
+## 快速开始
 
 ### 1. 添加 Maven 仓库
 
 **标准平台（Android / iOS / JS / macOS）**
 
-在 `settings.gradle.kts` 中添加：
+在 `settings.gradle.kts` 中配置：
 
 ```kotlin
 dependencyResolutionManagement {
@@ -47,36 +61,29 @@ dependencyResolutionManagement {
 
 **鸿蒙平台（HarmonyOS）**
 
-在 `settings.ohos.gradle.kts` 中使用同一组仓库；版本换成 `1.1.3-2.0.21-KBA-010`。`https://mirrors.tencent.com/nexus/repository/maven-tencent/` 是外网上传仓库 `kuikly-open` 映射后的宿主依赖解析入口，可解析 ChatUI 及其传递依赖；发布上传入口 `https://mirrors.tencent.com/repository/maven/kuikly-open/` 不需要写进宿主 repositories。宿主也不需要手写 Markdown 组件依赖。
+在 `settings.ohos.gradle.kts` 中使用同一组仓库，并将依赖版本替换为 `1.2.5-2.0.21-KBA-010`。
+
+> `https://mirrors.tencent.com/nexus/repository/maven-tencent/` 是外网上传仓库 `kuikly-open` 映射后的宿主解析入口；上传入口 `https://mirrors.tencent.com/repository/maven/kuikly-open/` 仅用于发布，不需要写进宿主 `repositories`。
 
 ### 2. 添加依赖
-
-**标准平台（Android / iOS / JS / macOS）**
 
 ```kotlin
 kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("com.tencent.kuiklybase:kuiklychat-compose:1.1.3-2.1.21")
-                // 只要 Kuikly DSL 会话页时改用 kuiklychat-compat
-                // Preview / Mock：kuiklychat-testing
+                implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.5-2.1.21")
+                // 若使用 Kuikly DSL 会话页，改为：
+                // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.5-2.1.21")
+                // 若需要 Preview / Mock 数据，显式追加：
+                // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.5-2.1.21")
             }
         }
     }
 }
 ```
 
-**鸿蒙平台（HarmonyOS）**
-
-把版本换成 `1.1.3-2.0.21-KBA-010`。
-
-本地工程把坐标换成 `implementation(project(":kuiklychat-compose"))` 即可。
-
-聊天 UI 只有两套入口，共用 `ChatController`。
-
-- Kuikly DSL：`ChatControllerSession`（`kuiklychat-compat`）
-- Kuikly Compose DSL：`ChatScreen`（`kuiklychat-compose`）
+### 3. 接入 `ChatController` 与聊天页面
 
 ```kotlin
 val controller = ChatController(
@@ -90,44 +97,33 @@ val controller = ChatController(
     },
 )
 
-// Kuikly DSL。父容器需要确定高度，例如 flex(1f)。
-ChatControllerSession(
-    controller = controller,
-)
-
-// Kuikly Compose DSL。和 Kuikly DSL 二选一接入；都要时参考上面的 Android Markdown parser 排除。
+// 方式 A：Kuikly Compose DSL（推荐）
 ChatScreen(controller = controller)
+
+// 方式 B：Kuikly DSL（父容器需有确定高度，例如 flex(1f)）
+ChatControllerSession(controller = controller)
 ```
 
-`sendText` / `sendMessage` 在空输入时返回 `false`；发送中或 `ChatConnectionState.DISCONNECTED` 时消息进入 `state.queuedMessages`，恢复连接后按序发送。宿主感知网络变化时调用 `controller.setConnectionState(...)`；流式失败会保留已收文本并通过 `state.partialMessageIds` 标记「内容不完整」，可用 `ChatIntent.RetryMessage` 重试。输入草稿保存在 `state.draftText` / `draftAttachments`。页面销毁时调用 `controller.dispose()` 并取消 `scope`。
+在页面销毁时调用 `controller.dispose()` 并取消协程作用域。
 
 ---
 
-## 消息与 Agent 卡片
+## 进阶能力
 
-消息模型在 `kuiklychat-core`：`ChatMessage` 加有序的 `MessagePart`（文本、附件、系统提示、`AgentCardContent`）。`AgentCard` 是共享卡片数据，类型包括代码块、命令、文件编辑、工具调用、思考、搜索、加载、错误、链接、表格、图表和计划。
-
-两套 UI 目前都把卡片收成文字：Kuikly DSL 会话页用一行标签，Compose 气泡里显示卡片类型名。自定义渲染时，DSL 传 `ChatControllerSession` 的 `renderMessage`（返回 `true` 就跳过默认正文），Compose 换 `ChatScreen` 的 `rendererRegistry`。
-
-LLM 接入推荐 `ChatController` + `ChatMessageSender`：这是两套 UI 共用的唯一状态入口，支持队列、断线恢复、partial、草稿和日志 hook。`kuiklychat-ai` 的 `LlmProvider` 只作为 provider 能力层使用（OpenAI 兼容、AG-UI、语音/剪贴板平台服务）；`LlmChatController` 是历史便捷封装，不要与新 UI 混用。
-
-> `1.1.3-*` 已包含底部输入区实测换行、demo 底部安全区、Android Markdown parser 去重、发送队列、断线恢复、流式部分内容状态、草稿上收 `ChatController`、结构化日志、可访问性基线，以及外网公开的 Compose Markdown `0.4.4` / 鸿蒙 `0.4.4-ohos` 依赖。
+- **队列、断线恢复与草稿**：`sendText` / `sendMessage` 在发送中或 `ChatConnectionState.DISCONNECTED` 时自动入队至 `state.queuedMessages`，恢复连接后按序发送；流式中断会保留已收文本并标记 `state.partialMessageIds`，可通过 `ChatIntent.RetryMessage` 重试。草稿保存在 `state.draftText` / `state.draftAttachments`。
+- **自定义渲染与插槽**：通过 `ChatScreen` 的 `slots`、`callbacks`、`config` 与 `rendererRegistry` 定制头部、输入区、气泡和 `AgentCard`（代码块、命令、文件编辑、工具调用、思考、搜索、图表、计划等）；Kuikly DSL 可传入 `renderMessage` 覆盖默认气泡。
+- **Agent 运行态组件（`compose.agent`）**：提供 `AgentRunTimelineGrouper`、`AgentCardTimelineStateReducer`、`AgentSessionCard`、`AgentRunProcessGroupSection`、`AgentInteractionDock` 与 `AgentCommandPaletteSheet`。
+- **引用回复**：设置 `ChatMessage.replyToId` 与 `quotedPreview`，或使用 `ChatMessageHelper.createTextMessage` 构造消息。
 
 ---
 
-## 引用回复
+## 文档导航
 
-`ChatMessage.replyToId` 指向被引用消息，展示摘要放在 `quotedPreview`。`ChatMessageHelper.createTextMessage` 返回同一套 `ChatMessage`。
-
-```kotlin
-val reply = ChatMessage(
-    id = "user-2",
-    author = ChatUser(id = "me", name = "我"),
-    parts = listOf(MessagePart.Text("这是我的回复")),
-    outgoing = true,
-    replyToId = "user-1",
-)
-```
+- [API 使用指南](docs/api/usage.md) — 完整依赖配置、Controller 生命周期、两套 UI 与自定义扩展
+- [API 参考手册](docs/api/chat-ui.md) — 核心类、方法签名与参数说明
+- [宿主按需接入](docs/api/host-integration.md) — 模块拆分与版本坐标说明
+- [Public API Keep-Set](docs/api/public-keep-set.md) — 公开面基线与兼容性策略
+- [文档库总览](docs/README.md) — 架构、设计、规范与验收清单
 
 ---
 

@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-11-17
+last_updated: 2026-12-09
 status: implemented
 owner: @kuikly-chat-team
 ---

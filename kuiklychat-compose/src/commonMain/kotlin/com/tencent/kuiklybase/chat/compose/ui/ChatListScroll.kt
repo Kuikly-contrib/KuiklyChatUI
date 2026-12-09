@@ -1,14 +1,17 @@
 package com.tencent.kuiklybase.chat.compose.ui
 
+import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal const val CHAT_LIST_LOAD_EARLIER_KEY = "__load_earlier__"
+internal const val CHAT_LIST_PULL_REFRESH_KEY = "pull_to_refresh"
 internal const val CHAT_LIST_FOOTER_KEY = "__chat_footer__"
 
-/** Load-earlier header occupies lazy index 0; messages start at 1. */
-internal fun chatMessageLazyIndex(messageIndex: Int): Int = messageIndex + 1
+/** Load-earlier / top-spacer header occupies lazy index 0 (or 1 with pull-to-refresh); messages start after headers. */
+internal fun chatMessageLazyIndex(messageIndex: Int, headerCount: Int = 1): Int = messageIndex + headerCount
 
 public fun remainingScrollDistance(
     lastVisibleOffset: Int,
@@ -40,18 +43,87 @@ public fun firstVisibleMessageKey(visibleKeys: List<Any?>, messages: List<String
     return visibleKeys.filterIsInstance<String>().firstOrNull { it in messageIds }
 }
 
-public fun lazyIndexOfMessageKey(messages: List<String>, key: String?): Int? {
+public fun lazyIndexOfMessageKey(
+    messages: List<String>,
+    key: String?,
+    headerCount: Int = 1,
+): Int? {
     if (key == null) return null
     val messageIndex = messages.indexOf(key)
     if (messageIndex < 0) return null
-    return chatMessageLazyIndex(messageIndex)
+    return chatMessageLazyIndex(messageIndex, headerCount)
+}
+
+internal sealed class ChatEndScrollAction {
+    data class JumpTo(val index: Int) : ChatEndScrollAction()
+    data class Adjust(val index: Int, val scrollOffset: Int) : ChatEndScrollAction()
+}
+
+/**
+ * Computes the next scroll step to bring a Kuikly `LazyColumn` to its true bottom edge.
+ * Kuikly's `scrollToItem(last)` pins the item's top, so when the tail item is already visible
+ * but extends past [viewportEndOffset], we advance `firstVisibleItemScrollOffset` by the overflow.
+ */
+internal fun nextChatEndScroll(
+    totalItemsCount: Int,
+    firstVisibleIndex: Int,
+    firstVisibleScrollOffset: Int,
+    lastVisibleIndex: Int,
+    lastVisibleOffset: Int,
+    lastVisibleSize: Int,
+    viewportEndOffset: Int,
+    thresholdPx: Int = 4,
+): ChatEndScrollAction? {
+    if (totalItemsCount <= 0) return null
+    val lastIndex = totalItemsCount - 1
+    if (lastVisibleIndex < 0) return ChatEndScrollAction.JumpTo(lastIndex)
+    val remaining = lastVisibleOffset + lastVisibleSize - viewportEndOffset
+    if (lastVisibleIndex >= lastIndex - 1) {
+        if (lastVisibleIndex == lastIndex && remaining <= thresholdPx) return null
+        val delta = if (remaining > thresholdPx) remaining else viewportEndOffset.coerceAtLeast(1) / 3
+        return ChatEndScrollAction.Adjust(
+            index = firstVisibleIndex.coerceIn(0, lastIndex),
+            scrollOffset = firstVisibleScrollOffset + delta.coerceAtLeast(1),
+        )
+    }
+    return ChatEndScrollAction.JumpTo(lastIndex)
+}
+
+internal suspend fun scrollLazyListToTrueBottom(
+    listState: LazyListState,
+    thresholdPx: Int = 4,
+) {
+    repeat(8) {
+        val info = listState.layoutInfo
+        val total = info.totalItemsCount
+        if (total <= 0) return
+        val last = info.visibleItemsInfo.lastOrNull()
+        val action = nextChatEndScroll(
+            totalItemsCount = total,
+            firstVisibleIndex = listState.firstVisibleItemIndex,
+            firstVisibleScrollOffset = listState.firstVisibleItemScrollOffset,
+            lastVisibleIndex = last?.index ?: -1,
+            lastVisibleOffset = last?.offset ?: 0,
+            lastVisibleSize = last?.size ?: 0,
+            viewportEndOffset = info.viewportEndOffset,
+            thresholdPx = thresholdPx,
+        )
+        when (action) {
+            null -> return
+            is ChatEndScrollAction.JumpTo -> listState.scrollToItem(action.index)
+            is ChatEndScrollAction.Adjust -> listState.scrollToItem(action.index, action.scrollOffset)
+        }
+        withFrameNanos { }
+    }
 }
 
 /** Wraps [LazyListState] with chat-specific scroll behavior. */
 public class ChatListScrollState(
     public val listState: LazyListState,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
 ) {
+    private var activeScrollJob: Job? = null
+
     public fun isNearBottom(thresholdPx: Int = 0): Boolean {
         val info = listState.layoutInfo
         val lastVisible = info.visibleItemsInfo.lastOrNull() ?: return info.totalItemsCount <= 0
@@ -67,18 +139,9 @@ public class ChatListScrollState(
 
     public fun scrollToBottom(force: Boolean = false) {
         if (!force && !isNearBottom(thresholdPx = 48)) return
-        scope.launch {
-            val info = listState.layoutInfo
-            val total = info.totalItemsCount
-            if (total <= 0) return@launch
-            if (total == 1) {
-                val item0 = info.visibleItemsInfo.firstOrNull() ?: return@launch
-                val targetOffset = (item0.size - info.viewportEndOffset).coerceAtLeast(0)
-                listState.scrollToItem(0, targetOffset)
-            } else {
-                val lastIndex = (total - 1).coerceAtLeast(0)
-                listState.scrollToItem(lastIndex)
-            }
+        activeScrollJob?.cancel()
+        activeScrollJob = scope.launch {
+            scrollLazyListToTrueBottom(listState)
         }
     }
 }

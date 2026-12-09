@@ -1,0 +1,68 @@
+package com.tencent.kuiklybase.chat.compose.agent
+
+public data class AgentStrings(
+    val running: String = "运行中",
+    val completed: String = "已完成",
+    val completedWithoutAnswer: String = "已完成（未输出最终结论）",
+    val executing: String = "正在执行",
+    val executionProcess: String = "执行过程",
+    val failed: String = "失败",
+    val cancelled: String = "已取消",
+    val noOutput: String = "暂无输出",
+    val expandAll: String = "展开全部",
+    val collapse: String = "收起",
+    val collapseProcess: String = "收起过程",
+    val viewEarlierItemsFormat: (nextStep: Int, totalHidden: Int) -> String = { next, hidden ->
+        "查看更早的 $next 项（共余 $hidden 项）"
+    },
+    val expandRemainingFormat: (totalHidden: Int) -> String = { hidden -> "展开其余 $hidden 项过程" },
+    val continueExpandFormat: (nextStep: Int, totalHidden: Int) -> String = { next, hidden ->
+        "继续展开 $next 项（余 $hidden 项）"
+    },
+    val hiddenLinesFormat: (hiddenCount: Int) -> String = { hidden -> "… 其余 $hidden 行" },
+    val toolDefaultTitle: String = "工具",
+    val thinkingTitle: String = "思考",
+    val thinkingPlaceholder: String = "正在思考…",
+    val thinkingAnalyzing: String = "正在分析…",
+    val stageNoteTitle: String = "阶段说明",
+    val planTitle: String = "任务计划",
+    val fileChangeBadge: String = "文件变更",
+    val artifactDefaultTitle: String = "文件产物",
+    val artifactBadge: String = "产物",
+    val unsupportedTitle: String = "不支持的内容",
+    val userLabel: String = "你",
+    val incompleteHint: String = "内容不完整，请在主机在线时查看完整记录",
+    val incompleteCompactHint: String = "内容不完整，查看完整记录",
+    val viewFullRecord: String = "查看完整记录",
+    val waitingApproval: String = "等待审批",
+    val waitingQuestion: String = "等待回答",
+    val incompleteInteractionHint: String = "内容不完整，需查看完整记录后才能回答",
+    val interactionEnded: String = "该交互已结束",
+    val submitAnswer: String = "提交回答",
+    val completeQuestionsHint: String = "请选择、填写或跳过每一题",
+    val questionDefaultHeader: String = "需要你的回答",
+    val skipQuestion: String = "跳过本题",
+    val restoreQuestion: String = "恢复本题",
+    val skippedHint: String = "本题将作为空选项提交",
+    val freeformPlaceholder: String = "也可以自己写答案",
+    val toolCallsMetricFormat: (Int) -> String = { "$it 次工具调用" },
+    val reasoningMetricFormat: (Int) -> String = { "$it 段思考" },
+    val fileChangeMetricFormat: (Int) -> String = { "$it 处变更" },
+    val planMetricFormat: (Int) -> String = { "$it 项计划" },
+    val noticeMetricFormat: (Int) -> String = { "$it 条通知" },
+    val intermediateReplyMetricFormat: (Int) -> String = { "$it 条过程回复" },
+    val secondsFormat: (Long) -> String = { "$it 秒" },
+    val minutesFormat: (Long) -> String = { "$it 分" },
+    val minutesSecondsFormat: (Long, Long) -> String = { mins, secs -> "$mins 分 $secs 秒" },
+    val observationLostWarning: String = "观测中断，运行状态待核对",
+    val runFailedWarning: String = "运行失败",
+    val runCancelledWarning: String = "运行已取消",
+    val runInterruptedWarning: String = "运行已中断",
+    val runUnknownWarning: String = "运行结果未知",
+    val cancelRequestedWarning: String = "已请求取消",
+    val cancellingWarning: String = "正在取消",
+) {
+    public companion object {
+        public val Default: AgentStrings = AgentStrings()
+    }
+}

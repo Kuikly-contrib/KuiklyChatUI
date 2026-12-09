@@ -40,19 +40,24 @@ kotlin {
                 implementation(kotlin("test"))
             }
         }
-        val androidMain by getting {
+        val standardMain by creating {
             dependsOn(commonMain)
+        }
+        val androidMain by getting {
+            dependsOn(standardMain)
         }
         val iosX64Main by getting
         val iosArm64Main by getting
         val iosSimulatorArm64Main by getting
         val iosMain by creating {
-            dependsOn(commonMain)
+            dependsOn(standardMain)
             iosX64Main.dependsOn(this)
             iosArm64Main.dependsOn(this)
             iosSimulatorArm64Main.dependsOn(this)
         }
-        val ohosArm64Main by getting
+        val ohosArm64Main by getting {
+            dependsOn(commonMain)
+        }
     }
 }
 

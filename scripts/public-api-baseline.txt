@@ -126,6 +126,60 @@ kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/model/RichMe
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatControllerSessionHandle.kt::public fun interface ChatControllerSessionHandle {
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatControllerSessionView.kt::public fun ViewContainer<*, *>.ChatControllerSession(
 kuiklychat-compat/src/commonMain/kotlin/com/tencent/kuiklybase/chat/session/controller/ChatConversationHost.kt::public class ChatConversationHost(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCardHelpers.kt::public fun cleanAgentToolSummary(inputSummary: String?, input: String?): String {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCardHelpers.kt::public fun extractAgentReasoningSummary(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCardTheme.kt::public data class AgentCardTheme(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCardTimelineStateReducer.kt::public object AgentCardTimelineStateReducer {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCommandPaletteSheet.kt::public data class AgentSlashCommand(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCommandPaletteSheet.kt::public fun AgentCommandPaletteSheet(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentContextUsage.kt::public data class AgentContextUsageSnapshot(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentContextUsage.kt::public fun AgentContextUsageChip(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentContextUsage.kt::public fun AgentContextUsagePopover(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentContextUsage.kt::public fun AgentContextUsageRing(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentCredentialMasker.kt::public object AgentCredentialMasker {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentDisclosureCard.kt::public fun AgentDisclosureCard(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentDisclosureCard.kt::public fun AgentJsonTreeView(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentInteractionCards.kt::public fun AgentInteractionCard(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentInteractionDock.kt::public fun AgentInteractionDock(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentJsonTree.kt::public data class AgentJsonTreeNode(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentJsonTree.kt::public object AgentJsonTree {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentQuestionDraftReducer.kt::public object AgentQuestionDraftReducer {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun AgentRunProcessGroupHeader(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun AgentRunProcessGroupSection(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun buildAgentGroupLead(group: AgentDisplayGroup, strings: AgentStrings = AgentStrings.Default): String = when {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun buildAgentGroupMetrics(group: AgentDisplayGroup, strings: AgentStrings = AgentStrings.Default): String {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun formatAgentDuration(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunProcessGroup.kt::public fun formatAgentLiveClock(durationMs: Long): String {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentRunTimelineGrouper.kt::public object AgentRunTimelineGrouper {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentStrings.kt::public data class AgentStrings(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineCards.kt::public fun AgentSessionCard(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentApprovalOption(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentCardRecord(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentCardTimelineState(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentDisplayGroup(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentGroupedTimeline(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentInteractionAnswer(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentInteractionData(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentPlanEntry(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentQuestionAnswer(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentQuestionDraftState(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentQuestionItem(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentQuestionOption(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public data class AgentRunFoldState(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentCardKind {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentDisplayRunState { ACTIVE, ENDED, UNKNOWN }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentFoldTiming {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentFoldViewMode {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentFoldedReplies {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentInteractionKind { APPROVAL, QUESTION }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentInteractionState { PENDING, CONTINUED, RESOLVED, EXPIRED, CANCELLED }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentPlanEntryStatus { PENDING, IN_PROGRESS, COMPLETED }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentRunOutcome { COMPLETED, CANCELLED, FAILED, INTERRUPTED, UNKNOWN }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentRunState { ACTIVE, ENDED }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentToolCategory { SHELL, EDIT, READ, SEARCH, WEB, AGENT, SKILL, OTHER }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public enum class AgentToolStatus { PENDING, RUNNING, COMPLETED, FAILED, CANCELLED }
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public sealed class AgentTimelineDisplayRow {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agent/AgentTimelineModels.kt::public sealed interface AgentCardAction {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agentcard/InlineMarkdown.kt::public fun parseInlineMarkdown(text: String): AnnotatedString {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/agentcard/LucideSvgIcon.kt::public fun LucideSvgIcon(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatByteCache.kt::public class ChatCacheMissException(key: String) :
@@ -137,6 +191,7 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/cor
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatCrossCache.kt::public interface ChatMediaFetcher {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ModuleChatByteCache.kt::public class ModuleChatByteCache(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ModuleChatByteCache.kt::public fun createChatByteCache(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/markdown/ChatMarkdownView.kt::public fun ChatMarkdownView(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun attachmentDisplaySource(attachment: MessagePart.Attachment): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun formatFileSize(bytes: Long): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun isDisplayableImageSource(source: String): Boolean {
@@ -147,29 +202,55 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun messageRowTopPadding(groupStatus: MessageGroupStatus): Dp =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAgentComposer.kt::public fun ChatAgentComposer(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentCommandSheet.kt::public enum class ChatAttachmentCommandTile {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun ChatAttachmentFilmstrip(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun chatAttachmentDisplayName(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun chatAttachmentExtensionLabel(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun isChatImageAttachment(part: MessagePart.Attachment): Boolean {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun resolveChatAttachmentImageSource(part: MessagePart.Attachment): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerIntegration.kt::public data class ChatAttachmentPickerIntegration(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun avatarInitial(user: ChatUser): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldReserveAvatarSpace(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldShowAvatar(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatBottomSheet.kt::public fun ChatBottomSheet(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatComposerAttachmentGallery.kt::public fun ChatComposerAttachmentPreviewStrip(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatConversationSkeleton.kt::public fun ChatConversationSkeleton(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatConversationSkeleton.kt::public fun rememberChatShimmerProgress(): State<Float> {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun Modifier.chatLiquidGlass(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun isChatLiquidGlassSupported(): Boolean = PlatformUtils.isLiquidGlassSupported()
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public class ChatListScrollState(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun firstVisibleMessageKey(visibleKeys: List<Any?>, messages: List<String>): String? {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun isNearBottomByRemaining(remainingPx: Int, thresholdPx: Int): Boolean =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun isNearBottomOfLazyItems(
-kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun lazyIndexOfMessageKey(messages: List<String>, key: String?): Int? {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun lazyIndexOfMessageKey(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public fun remainingScrollDistance(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMediaConfig.kt::public data class ChatMediaConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMediaConfig.kt::public fun interface ChatMediaRequestResolver {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMediaConfig.kt::public fun rememberChatCrossCache(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public class ChatSelectionCopyCardBounds(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public data class ChatMessageActionItem(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public data class ChatMessageActionPlacement(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public data class ChatMessageActionTarget(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun ChatMessageActionMenuOverlay(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun chatSelectionCopyCardBoundsPx(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun placeChatMessageActionMenu(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageList.kt::public fun ChatMessageList(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatCopyMenuIcon(color: Color, modifier: Modifier = Modifier) {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatCopyToastPill(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatSelectTextMenuIcon(color: Color, modifier: Modifier = Modifier) {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatSelectionCopyBubbleCard(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatScreen.kt::public fun ChatScreen(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatScreen.kt::public fun ChatScreen(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatScreen.kt::public fun defaultChatRendererRegistry(): MessageRendererRegistry =
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSelectableMessage.kt::public class ChatSelectionHandle internal constructor(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSelectableMessage.kt::public fun ChatSelectableMessage(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSelectableMessage.kt::public fun extractChatMessageCopyText(message: ChatMessage): String =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatCallbacks(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatComposerActionState(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatScreenConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public data class ChatSlots(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatComposerActionMode {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatComposerStyle {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatMessageLayoutStyle {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserResolutionConfig.kt::public data class ChatUserResolutionConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserState.kt::public fun rememberUserCache(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/MessageRenderer.kt::public class MessageRendererRegistry(

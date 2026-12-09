@@ -11,9 +11,30 @@ import com.tencent.kuiklybase.chat.compose.core.ChatClock
 import com.tencent.kuiklybase.chat.compose.core.MessageGroupStatus
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 
+public enum class ChatComposerActionMode {
+    IDLE,
+    SEND,
+    STOP,
+}
+
+public data class ChatComposerActionState(
+    val mode: ChatComposerActionMode,
+    val enabled: Boolean,
+    val isGenerating: Boolean,
+    val isSending: Boolean,
+    val onSend: () -> Unit,
+    val onStop: () -> Unit,
+)
+
+public enum class ChatMessageLayoutStyle {
+    BUBBLE,
+    AGENT_ASSISTANT,
+}
+
 /** Replaceable content slots for the Compose Chat UI. */
 public data class ChatSlots(
     val emptyContent: (@Composable () -> Unit)? = null,
+    val initialLoadingContent: (@Composable () -> Unit)? = null,
     val messageContent: (@Composable (ChatMessage, MessageGroupStatus) -> Unit)? = null,
     val messageRowContent: (
         @Composable (
@@ -74,6 +95,20 @@ public data class ChatSlots(
         ) -> Unit
     )? = null,
     val composerTrailingContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+    /** Strongly typed replacement for [composerTrailingContent] with explicit action mode. */
+    val composerActionContent: (@Composable (ChatComposerActionState) -> Unit)? = null,
+    val attachmentSheetContent: (
+        @Composable (
+            visible: Boolean,
+            tiles: List<ChatAttachmentCommandTile>,
+            onSelect: (ChatAttachmentCommandTile) -> Unit,
+            onDismiss: () -> Unit,
+        ) -> Unit
+    )? = null,
+    /** Overlay content pinned at the top of [ChatScreen] above the message list. */
+    val topOverlayContent: (@Composable () -> Unit)? = null,
+    /** Floating overlay content anchored above the composer (e.g. pending interaction dock). */
+    val floatingOverlayContent: (@Composable () -> Unit)? = null,
     val composerContent: (@Composable (onKeyboardHeightChange: (Float) -> Unit) -> Unit)? = null,
     val modifier: Modifier = Modifier
 ) {
@@ -99,6 +134,9 @@ public data class ChatCallbacks(
         height: Float,
     ) -> Unit)? = null,
     val onRetryClick: ((ChatMessage) -> Unit)? = null,
+    val onRestoreDraftClick: ((ChatMessage) -> Unit)? = null,
+    val onLoadEarlier: (() -> Unit)? = null,
+    val onAtBottomChanged: ((Boolean) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
     val onCopyToClipboard: ((String) -> Unit)? = null,
     val onAvatarClick: ((ChatUser) -> Unit)? = null,
@@ -185,6 +223,12 @@ public data class ChatScreenConfig(
     val composerPlaceholderWhenGenerating: String? = null,
     /** Optional placeholder shown while sending. */
     val composerPlaceholderWhenSending: String? = null,
+    val messageLayoutStyle: ChatMessageLayoutStyle = ChatMessageLayoutStyle.BUBBLE,
+    val topContentPaddingDp: Float = 0f,
+    val enablePullToLoadEarlier: Boolean = false,
+    val enableMessageSelection: Boolean = false,
+    val showScrollToBottomButton: Boolean = true,
+    val beyondBoundsItemCount: Int = 3,
 ) {
     public companion object {
         public val Default: ChatScreenConfig = ChatScreenConfig()

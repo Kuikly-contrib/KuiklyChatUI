@@ -22,16 +22,17 @@ import com.tencent.kuikly.compose.ui.geometry.Offset
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.graphics.StrokeCap
 import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
+import com.tencent.kuikly.compose.ui.semantics.contentDescription
+import com.tencent.kuikly.compose.ui.semantics.semantics
 import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
+import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 
 internal val AGENT_ACTION_SIZE = 36.dp
 internal val AGENT_CARD_SHAPE = RoundedCornerShape(22.dp)
 internal val AGENT_CHIP_SHAPE = RoundedCornerShape(11.dp)
-internal val AGENT_CHIP_BG = Color(0xFFF3F4F6)
-internal val AGENT_CHIP_BORDER = Color(0xFFE5E7EB)
 
 @Composable
 internal fun AgentComposerToolbar(
@@ -40,7 +41,9 @@ internal fun AgentComposerToolbar(
     isPickingAttachment: Boolean,
     canSend: Boolean,
     isGenerating: Boolean,
+    isSending: Boolean,
     theme: ChatTheme,
+    strings: ChatStrings,
     slots: ChatSlots,
     glassEnabled: Boolean,
     onPickClick: () -> Unit,
@@ -64,15 +67,16 @@ internal fun AgentComposerToolbar(
                 if (slots.attachmentButtonContent != null) {
                     slots.attachmentButtonContent.invoke(isPickingAttachment, onPickClick)
                 } else {
-                    val chipBg = if (glassEnabled) Color(0x18000000) else AGENT_CHIP_BG
-                    val chipBorder = if (glassEnabled) Color(0x1F000000) else AGENT_CHIP_BORDER
+                    val chipBg = if (glassEnabled) Color(0x18000000) else Color(theme.chipBackgroundColor)
+                    val chipBorder = if (glassEnabled) Color(0x1F000000) else Color(theme.chipBorderColor)
                     Box(
                         modifier = Modifier
                             .size(AGENT_ACTION_SIZE)
                             .clip(AGENT_CHIP_SHAPE)
                             .background(chipBg, AGENT_CHIP_SHAPE)
                             .border(1.dp, chipBorder, AGENT_CHIP_SHAPE)
-                            .clickable(enabled = inputEnabled && !isPickingAttachment, onClick = onPickClick),
+                            .clickable(enabled = inputEnabled && !isPickingAttachment, onClick = onPickClick)
+                            .semantics { contentDescription = strings.attachmentSheetTitle },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -108,19 +112,37 @@ internal fun AgentComposerToolbar(
             }
         }
         slots.composerToolbarTrailingContent?.invoke()
-        if (slots.composerTrailingContent != null) {
-            slots.composerTrailingContent.invoke(canSend || isGenerating) {
-                if (canSend) onSend() else if (isGenerating) onStop()
+        val actionMode = when {
+            canSend -> ChatComposerActionMode.SEND
+            isGenerating -> ChatComposerActionMode.STOP
+            else -> ChatComposerActionMode.IDLE
+        }
+        val actionState = ChatComposerActionState(
+            mode = actionMode,
+            enabled = canSend || isGenerating,
+            isGenerating = isGenerating,
+            isSending = isSending,
+            onSend = onSend,
+            onStop = onStop,
+        )
+        when {
+            slots.composerActionContent != null -> slots.composerActionContent.invoke(actionState)
+            slots.composerTrailingContent != null -> {
+                slots.composerTrailingContent.invoke(canSend || isGenerating) {
+                    if (canSend) onSend() else if (isGenerating) onStop()
+                }
             }
-        } else {
-            AgentComposerActionButton(
-                canSend = canSend,
-                isGenerating = isGenerating,
-                theme = theme,
-                glassEnabled = glassEnabled,
-                onSend = onSend,
-                onStop = onStop,
-            )
+            else -> {
+                AgentComposerActionButton(
+                    canSend = canSend,
+                    isGenerating = isGenerating,
+                    theme = theme,
+                    strings = strings,
+                    glassEnabled = glassEnabled,
+                    onSend = onSend,
+                    onStop = onStop,
+                )
+            }
         }
     }
 }
@@ -130,10 +152,12 @@ internal fun AgentComposerActionButton(
     canSend: Boolean,
     isGenerating: Boolean,
     theme: ChatTheme,
+    strings: ChatStrings,
     glassEnabled: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
+    val actionFg = Color(theme.accentForegroundColor)
     when {
         canSend -> {
             Box(
@@ -141,10 +165,11 @@ internal fun AgentComposerActionButton(
                     .size(AGENT_ACTION_SIZE)
                     .clip(CircleShape)
                     .background(Color(theme.accentColor))
-                    .clickable(onClick = onSend),
+                    .clickable(onClick = onSend)
+                    .semantics { contentDescription = strings.send },
                 contentAlignment = Alignment.Center,
             ) {
-                AgentArrowUpMark(color = Color.White)
+                AgentArrowUpMark(color = actionFg)
             }
         }
         isGenerating -> {
@@ -153,23 +178,25 @@ internal fun AgentComposerActionButton(
                     .size(AGENT_ACTION_SIZE)
                     .clip(CircleShape)
                     .background(Color(theme.accentColor))
-                    .clickable(onClick = onStop),
+                    .clickable(onClick = onStop)
+                    .semantics { contentDescription = strings.stop },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
-                        .background(Color.White, RoundedCornerShape(2.5.dp)),
+                        .background(actionFg, RoundedCornerShape(2.5.dp)),
                 )
             }
         }
         else -> {
-            val idleBg = if (glassEnabled) Color(0x22000000) else AGENT_CHIP_BORDER
+            val idleBg = if (glassEnabled) Color(0x22000000) else Color(theme.chipBorderColor)
             Box(
                 modifier = Modifier
                     .size(AGENT_ACTION_SIZE)
                     .clip(CircleShape)
-                    .background(idleBg),
+                    .background(idleBg)
+                    .semantics { contentDescription = strings.send },
                 contentAlignment = Alignment.Center,
             ) {
                 AgentArrowUpMark(color = Color(theme.placeholderColor))

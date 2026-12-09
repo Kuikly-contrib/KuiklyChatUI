@@ -174,7 +174,7 @@ public fun ChatAgentComposer(
     val cardSurface = when {
         glassEnabled -> Color.Transparent
         inputEnabled -> Color(theme.composerColor)
-        else -> AGENT_CHIP_BG
+        else -> Color(theme.chipBackgroundColor)
     }
     val inputFontSize = maxOf(15f, theme.fontSize).sp
     val capsuleInteraction = remember { MutableInteractionSource() }
@@ -307,7 +307,9 @@ public fun ChatAgentComposer(
                 isPickingAttachment = isPickingAttachment,
                 canSend = canSend,
                 isGenerating = isGenerating,
+                isSending = isSending,
                 theme = theme,
+                strings = strings,
                 slots = slots,
                 glassEnabled = glassEnabled,
                 onPickClick = {
@@ -323,14 +325,26 @@ public fun ChatAgentComposer(
             )
         }
         if (commandPick != null) {
-            ChatAttachmentCommandSheet(
-                visible = showAttachmentSheet,
-                tiles = commandTiles,
-                theme = theme,
-                strings = strings,
-                onDismiss = { showAttachmentSheet = false },
-                onPickTile = { tile -> pickFromCommand(tile) },
-            )
+            if (slots.attachmentSheetContent != null) {
+                slots.attachmentSheetContent.invoke(
+                    showAttachmentSheet,
+                    commandTiles,
+                    { tile ->
+                        showAttachmentSheet = false
+                        pickFromCommand(tile)
+                    },
+                    { showAttachmentSheet = false },
+                )
+            } else {
+                ChatAttachmentCommandSheet(
+                    visible = showAttachmentSheet,
+                    tiles = commandTiles,
+                    theme = theme,
+                    strings = strings,
+                    onDismiss = { showAttachmentSheet = false },
+                    onPickTile = { tile -> pickFromCommand(tile) },
+                )
+            }
         }
     }
 }
