@@ -110,7 +110,7 @@ function Hero() {
       <div className="hero-visual" aria-label="三端聊天页面真实截图">
         <div className="hero-halo" aria-hidden="true"/>
         <div className="device-trio">{screenshots.map((shot, index) => <DeviceShot key={shot.name} {...shot} order={index}/>)}</div>
-  
+
       </div>
     </section>
     <section className="install wrap"><CopyCommand/><a href={docs}>阅读接入指南 <Icon name="arrow" size={15}/></a></section>
@@ -255,4 +255,3 @@ function App() {
 }
 
 export default App
-

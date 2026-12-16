@@ -381,4 +381,3 @@ h1 { font-family: 'Manrope', 'DM Sans', 'PingFang SC', sans-serif; font-size: cl
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
-
