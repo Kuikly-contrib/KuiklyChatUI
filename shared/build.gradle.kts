@@ -73,7 +73,14 @@ kotlin {
                 implementation(kotlin("test"))
             }
         }
+        val standardMain by creating {
+            dependsOn(commonMain)
+        }
+        val jsMain by getting {
+            dependsOn(standardMain)
+        }
         val androidMain by getting {
+            dependsOn(standardMain)
             dependencies {
                 api("com.tencent.kuikly-open:core-render-android:${Version.getKuiklyVersion()}")
                 implementation(A2ui.core())
@@ -84,7 +91,7 @@ kotlin {
         val iosArm64Main by getting
         val iosSimulatorArm64Main by getting
         val iosMain by creating {
-            dependsOn(commonMain)
+            dependsOn(standardMain)
             iosX64Main.dependsOn(this)
             iosArm64Main.dependsOn(this)
             iosSimulatorArm64Main.dependsOn(this)

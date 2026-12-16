@@ -41,3 +41,11 @@ Kotlin-js-store
 /.codebuddy
 /.kotlin
 /.run
+
+# Local reference repositories and generated tool/build caches
+/.claude/skills/kuikly-compose-ui-framework/references/
+/.cursor/skills/kuikly-ui-framework/scripts/references/
+/.cursor/skills/kuikly-ui-framework/scripts/.last-update
+/.hvigor/
+/.kuikly/
+KuiklyChatOhos/oh_modules/

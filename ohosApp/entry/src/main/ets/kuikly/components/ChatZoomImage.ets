@@ -20,8 +20,8 @@ export class ChatZoomImage extends KuiklyRenderBaseView {
   transY: number = 0;
   contentWidth: number = 0;
   contentHeight: number = 0;
-  viewWidth: number = 0;
-  viewHeight: number = 0;
+  containerWidth: number = 0;
+  containerHeight: number = 0;
   pinchBase: number = MIN_SCALE;
   panBaseX: number = 0;
   panBaseY: number = 0;
@@ -60,12 +60,12 @@ export class ChatZoomImage extends KuiklyRenderBaseView {
   applyScale(next: number, focusX: number, focusY: number): void {
     const old = this.userScale;
     const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, next));
-    if (old > 0 && this.viewWidth > 0 && this.viewHeight > 0) {
-      const localX = (focusX - this.viewWidth / 2 - this.transX) / old;
-      const localY = (focusY - this.viewHeight / 2 - this.transY) / old;
+    if (old > 0 && this.containerWidth > 0 && this.containerHeight > 0) {
+      const localX = (focusX - this.containerWidth / 2 - this.transX) / old;
+      const localY = (focusY - this.containerHeight / 2 - this.transY) / old;
       this.userScale = scale;
-      this.transX = focusX - this.viewWidth / 2 - localX * scale;
-      this.transY = focusY - this.viewHeight / 2 - localY * scale;
+      this.transX = focusX - this.containerWidth / 2 - localX * scale;
+      this.transY = focusY - this.containerHeight / 2 - localY * scale;
     } else {
       this.userScale = scale;
     }
@@ -79,8 +79,8 @@ export class ChatZoomImage extends KuiklyRenderBaseView {
   clamp(): void {
     const drawnW = this.contentWidth * this.userScale;
     const drawnH = this.contentHeight * this.userScale;
-    const maxX = Math.max(0, (drawnW - this.viewWidth) / 2);
-    const maxY = Math.max(0, (drawnH - this.viewHeight) / 2);
+    const maxX = Math.max(0, (drawnW - this.containerWidth) / 2);
+    const maxY = Math.max(0, (drawnH - this.containerHeight) / 2);
     this.transX = Math.min(maxX, Math.max(-maxX, this.transX));
     this.transY = Math.min(maxY, Math.max(-maxY, this.transY));
   }
@@ -111,8 +111,8 @@ struct ChatZoomImageComponent {
           }
         })
         .onAreaChange((_old, area) => {
-          this.host.viewWidth = Number(area.width);
-          this.host.viewHeight = Number(area.height);
+          this.host.containerWidth = Number(area.width);
+          this.host.containerHeight = Number(area.height);
         })
     }
     .width('100%')

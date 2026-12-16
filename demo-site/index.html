@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="KuiklyChatUI 1.2.7 能力核对与静态演示站：源码证据、三套 Flutter 方案对照、聊天交互复刻。">
+  <title>KuiklyChatUI · 能力核对与演示</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="KuiklyChatUI 首页">
+      <span class="brand-mark" aria-hidden="true">K</span>
+      <span>KuiklyChatUI</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="#verdict">结论</a>
+          <a href="#demo">JS 编译演示</a>
+      <a href="#matrix">能力核对</a>
+      <a href="#evidence">源码证据</a>
+    </nav>
+    <span class="version-pill">源码基线 1.2.7 · 2026-12-11</span>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="kicker">Kotlin Multiplatform · 跨端 Chat UI · AG-UI</p>
+        <h1>把聊天界面交给<br>一套消息模型。</h1>
+        <p class="hero-lead">
+          对照 Flyer Chat、flutter_gen_ai_chat_ui 与 Flutter AI Toolkit，
+          逐项核对 KuiklyChatUI 当前源码。已实现、部分实现、由宿主扩展，
+          每个判定都能定位到文件。
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href="#demo">运行 JS 编译产物</a>
+          <a class="button quiet" href="#verdict">先看核对结论</a>
+        </div>
+        <dl class="scoreboard" aria-label="源码核对计数">
+          <div><dt>已实现</dt><dd id="count-ready">0</dd></div>
+          <div><dt>部分实现</dt><dd id="count-partial">0</dd></div>
+          <div><dt>宿主扩展 / 未实现</dt><dd id="count-gap">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="hero-figure" aria-label="KuiklyChatUI 分层结构示意">
+        <div class="stack-card stack-provider">
+          <span class="stack-label">kuiklychat-ai</span>
+          <strong>LlmProvider · LlmTransport</strong>
+          <small>OpenAI 兼容端点 / 脚本 SSE / AG-UI 事件</small>
+        </div>
+        <div class="stack-arrow" aria-hidden="true">↓ ChatStreamEvent.TextDelta</div>
+        <div class="stack-card stack-controller">
+          <span class="stack-label">kuiklychat-core</span>
+          <strong>ChatController</strong>
+          <small>ChatMessage · MessagePart · 队列 · 草稿 · partial</small>
+        </div>
+        <div class="stack-arrow" aria-hidden="true">↓ ChatState</div>
+        <div class="stack-split" aria-hidden="true"></div>
+        <div class="stack-pair">
+          <div class="stack-card stack-ui">
+            <span class="stack-label">kuiklychat-compose</span>
+            <strong>ChatScreen</strong>
+            <small>slots · callbacks · Markdown · AgentCard</small>
+          </div>
+          <div class="stack-card stack-ui">
+            <span class="stack-label">kuiklychat-compat</span>
+            <strong>ChatControllerSession</strong>
+            <small>Kuikly DSL · Dock Composer · 会话抽屉</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="verdict">
+      <div class="section-head">
+        <h2>能否达到这三套 Flutter 方案的能力？</h2>
+        <p>能覆盖聊天骨架、生成式 AI 输出与 provider 抽象的主体；尚未逐项对齐专用媒体组件、公式排版、RTL 和平台内置能力。</p>
+      </div>
+      <div class="verdict-grid">
+        <article class="verdict-card">
+          <div class="verdict-topline"><span>Flyer Chat workspace</span><strong>主体对齐</strong></div>
+          <h3>后端无关的模块化聊天 UI</h3>
+          <p>Compose 提供通用 IM 会话和收件箱，支持引用、反应、已读、输入状态和宿主消息操作；复用列表、composer、主题、分页与附件。差异在插入动画和链接预览；对照仓库的音频与视频包本身也仍是 planned。</p>
+          <a href="#matrix" data-filter="flyer">查看逐项核对 <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="verdict-card">
+          <div class="verdict-topline"><span>flutter_gen_ai_chat_ui</span><strong>AI 形态对齐</strong></div>
+          <h3>生成式 AI 的消息呈现</h3>
+          <p>增量文本、Markdown、代码块与高亮扩展点、富卡片、工具调用和审批/问答交互、附件、主题均存在。差距是对照包明确内建的 LaTeX/数学公式、RTL、逐词淡入动画和完整链接预览。</p>
+          <a href="#matrix" data-filter="genai">查看逐项核对 <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="verdict-card">
+          <div class="verdict-topline"><span>Flutter AI Toolkit</span><strong>扩展点对齐</strong></div>
+          <h3>模型接入与会话状态</h3>
+          <p>LlmProvider、多轮历史、流式回复、附件能力协商、样式定制和会话 JSON 序列化都有对应实现。语音识别与附件采集是宿主接口；对照包绑定 Firebase AI，这里改为可配 OpenAI 兼容端点。</p>
+          <a href="#matrix" data-filter="toolkit">查看逐项核对 <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+      <aside class="boundary-note">
+        <h3>演示边界</h3>
+        <p>下方会话由 <code>:shared</code> 与 <code>:h5App</code> 的真实 Kotlin/JS 编译产物渲染，默认页面是 <code>ComposeImDemoPage</code>，可查看独立消息状态；脚本回复在编译后的 Kotlin 代码内运行，不连接模型服务。能力判定仍以仓库源码为准，静态站自身只提供页面外壳和源码导航。</p>
+      </aside>
+    </section>
+
+    <section class="section demo-section" id="demo">
+      <div class="section-head demo-head">
+        <div>
+          <h2>真实 JS 编译演示</h2>
+          <p>运行 Kuikly Compose DSL 的 <code>nativevue2.js</code> 与 Web render <code>h5App.js</code>；可选择通用 IM 体验多人会话，或选择 Compose Chat SDK 观察流式 Markdown。</p>
+        </div>
+        <div class="demo-actions">
+          <a class="button quiet" href="runtime/app.html?use_spa=1&page_name=compose_chat_component_demo" id="runtime-fullscreen" target="_blank" rel="noopener">全屏打开</a>
+          <button type="button" class="button quiet" id="reload-runtime">重新加载产物</button>
+        </div>
+      </div>
+
+      <div class="demo-shell">
+        <aside class="scenario-panel" aria-label="演示场景">
+          <p class="panel-label">编译页面</p>
+          <div class="scenario-list" id="scenario-list" role="group" aria-label="选择演示场景">
+            <button type="button" class="scenario" data-runtime-page="compose_im_demo" aria-pressed="false">
+              <span class="scenario-index">IM</span><span><strong>Compose 通用 IM</strong><small>引用回复、回应、已读</small></span>
+            </button>
+            <button type="button" class="scenario" data-runtime-page="compose_chat_component_demo" aria-pressed="false">
+              <span class="scenario-index">01</span><span><strong>Compose Chat SDK</strong><small>ChatScreen · RENDER_EACH_UPDATE</small></span>
+            </button>
+            <button type="button" class="scenario" data-runtime-page="chat_component_demo" aria-pressed="false">
+              <span class="scenario-index">02</span><span><strong>Kuikly DSL 对照</strong><small>ChatControllerSession · Dock</small></span>
+            </button>
+            <button type="button" class="scenario" data-runtime-page="agent_card_demo" aria-pressed="false">
+              <span class="scenario-index">03</span><span><strong>Agent Card Demo</strong><small>AgentCard · 富卡片时间线</small></span>
+            </button>
+            <button type="button" class="scenario" data-runtime-page="router" aria-pressed="false">
+              <span class="scenario-index">04</span><span><strong>页面路由</strong><small>KSP 生成的页面注册</small></span>
+            </button>
+          </div>
+
+          <div class="panel-block">
+            <p class="panel-label">Compose DSL 入口</p>
+            <div class="status-grid" aria-live="polite">
+              <div><span>Module</span><strong>:kuiklychat-compose</strong></div>
+              <div><span>Entry</span><strong>ChatScreen</strong></div>
+              <div><span>Controller</span><strong>ChatController</strong></div>
+              <div><span>JS IR</span><strong>ES5</strong></div>
+            </div>
+            <p class="panel-hint">页面由 <code>@Page</code> 注册，KSP 生成 <code>KuiklyCoreEntry.kt</code> 后编入 JS bundle。</p>
+          </div>
+
+          <div class="panel-block">
+            <p class="panel-label">当前路由</p>
+            <p class="panel-hint"><code id="runtime-page-name">compose_chat_component_demo</code></p>
+            <p class="panel-hint" id="runtime-build-note">产物：packLocalJSBundleRelease → publishLocalJSBundle</p>
+          </div>
+        </aside>
+
+        <div class="phone-frame">
+          <div class="runtime-phone">
+            <div class="runtime-bar">
+              <span>Kuikly H5 · 编译产物</span>
+              <span class="runtime-dot" aria-hidden="true"></span>
+            </div>
+            <iframe id="runtime-frame" title="KuiklyChatUI JS 编译产物演示" src="runtime/app.html?use_spa=1&page_name=compose_chat_component_demo" loading="eager" allow="clipboard-write"></iframe>
+          </div>
+        </div>
+
+        <aside class="event-panel" aria-label="事件与源码对应关系">
+          <p class="panel-label">源码对应</p>
+          <div class="event-card" id="event-card">
+            <span class="event-kind">Kuikly Compose DSL</span>
+            <h3 id="event-title">ComposeChatComponentDemoPage</h3>
+            <p id="event-detail">ChatController + ChatScreen；ChatTextRenderConfig 设为 RENDER_EACH_UPDATE。</p>
+            <code id="event-source">shared/src/commonMain/.../ComposeChatComponentDemoPage.kt</code>
+          </div>
+          <p class="panel-label event-log-label">编译链</p>
+          <ol class="event-log" id="event-log" aria-live="polite">
+            <li><span>KSP 生成页面注册 → Kotlin/JS IR → nativevue2.js</span></li>
+            <li><span>h5App Web render → h5App.js</span></li>
+            <li><span>static resources → runtime/assets</span></li>
+          </ol>
+          <p class="panel-label event-log-label">构建提示</p>
+          <p class="panel-hint">JS 编译需在 jsRuntimeClasspath 排除 <code>org.jetbrains:markdown</code>，避免与 <code>KuiklyMarkdown</code> 中的同名 IR 符号重复绑定。</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="matrix">
+      <div class="section-head matrix-head">
+        <div>
+          <h2>能力核对矩阵</h2>
+          <p>按三套 Flutter 方案与状态筛选。点击卡片查看判定依据和源码位置。</p>
+        </div>
+        <div class="filter-controls">
+          <label class="sr-only" for="source-filter">按参考方案筛选</label>
+          <select id="source-filter">
+            <option value="all">全部参考方案</option>
+            <option value="flyer">Flyer Chat</option>
+            <option value="genai">flutter_gen_ai_chat_ui</option>
+            <option value="toolkit">Flutter AI Toolkit</option>
+          </select>
+          <label class="sr-only" for="status-filter">按实现状态筛选</label>
+          <select id="status-filter">
+            <option value="all">全部状态</option>
+            <option value="ready">已实现</option>
+            <option value="partial">部分实现</option>
+            <option value="gap">宿主扩展 / 未实现</option>
+          </select>
+        </div>
+      </div>
+      <div class="legend" aria-label="状态图例">
+        <span><i class="dot ready"></i>已实现：库内有源码入口</span>
+        <span><i class="dot partial"></i>部分实现：存在边界或不同形态</span>
+        <span><i class="dot gap"></i>宿主扩展 / 未实现：需注入或尚无对应组件</span>
+      </div>
+      <div class="matrix-list" id="matrix-list"></div>
+      <p class="empty-filter" id="empty-filter" hidden>当前筛选条件下没有条目。</p>
+    </section>
+
+    <section class="section" id="evidence">
+      <div class="section-head">
+        <h2>源码证据与验证边界</h2>
+        <p>矩阵中的判定来自当前工作树源码、构建配置和设计文档；下表是可复核的入口。</p>
+      </div>
+      <div class="evidence-grid" id="evidence-grid"></div>
+      <div class="verification-note">
+        <h3>本次验证</h3>
+        <ul>
+          <li>逐项检索五个发布模块的 commonMain、两套 UI 入口、provider/transport、shared 宿主 Demo 与 Gradle 依赖。</li>
+          <li>抽查三套 Flutter 对照仓库的 pubspec 版本、README、AGENTS.md 与导出入口，核对能力名称及媒体包状态。</li>
+          <li>核对当前版本 <code>1.2.7</code>、平台 target 与设计文档的「非目标」段落，区分库能力、宿主注入与尚未实现。</li>
+          <li>执行 <code>:shared:packLocalJSBundleRelease</code> 与 <code>:h5App:publishLocalJSBundle</code>，把产物复制到 <code>demo-site/runtime</code>；核对页面注册、Compose DSL 编译符号，并补齐 H5 的 <code>KRChatByteCacheModule</code> 桥接。</li>
+          <li>用 jsdom 加载编译后的 <code>runtime/app.html</code>，确认 22 个 Kuikly 渲染节点挂载且无脚本错误。</li>
+          <li>静态页面和编译产物均为本地资源；运行演示通过本地 HTTP 服务在 iframe 中加载。</li>
+        </ul>
+        <p>本次完成的是 Kotlin/JS 编译与浏览器 H5 渲染，没有执行 Android / iOS / 鸿蒙真机验收。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>KuiklyChatUI · 静态能力展示</span>
+    <span>对照基线：flutter_chat_ui 2.11.1 / flutter_chat_core 2.9.0 · flutter_gen_ai_chat_ui 2.22.0 · flutter_ai_toolkit 1.2.0</span>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

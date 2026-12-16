@@ -1,10 +1,11 @@
 {
   "module": {
-    "name": "KuiklyChatOhos",
+    "name": "chatCache",
     "type": "har",
     "deviceTypes": [
-      "default",
-      "tablet"
+      "phone",
+      "tablet",
+      "2in1"
     ]
   }
 }

@@ -219,114 +219,121 @@ private fun ImDemo(
         }
     }
 
+    val statusBarHeightDp = LocalConfiguration.current.statusBarHeight
+    val headerHeightDp = statusBarHeightDp + 52.5f
+
     Box(
         Modifier.fillMaxSize().background(Color(demoTheme.backgroundColor)),
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color(demoTheme.composerColor))
-                    .padding(top = LocalConfiguration.current.statusBarHeight.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Spacer(Modifier.width(4.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = " Kuikly ChatUI 体验群",
-                            color = Color(demoTheme.incomingTextColor),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "4 位成员 · KuiklyChatUI",
-                            color = Color(demoTheme.inkSoftColor),
-                            fontSize = 11.sp,
-                        )
+        ChatScreen(
+            controller = controller,
+            modifier = Modifier.fillMaxSize(),
+            theme = demoTheme,
+            config = ChatScreenConfig(
+                showDateSeparators = true,
+                showTime = true,
+                topContentPaddingDp = headerHeightDp,
+            ),
+            textRenderConfig = com.tencent.kuiklybase.chat.compose.core.ChatTextRenderConfig(
+                showStreamingCursor = false,
+            ),
+            slots = ChatSlots(
+                topOverlayContent = {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Color(demoTheme.composerColor))
+                            .padding(top = statusBarHeightDp.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Spacer(Modifier.width(4.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = " Kuikly ChatUI 体验群",
+                                    color = Color(demoTheme.incomingTextColor),
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "4 位成员 · KuiklyChatUI",
+                                    color = Color(demoTheme.inkSoftColor),
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(demoTheme.borderColor)))
                     }
-                }
-                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(demoTheme.borderColor)))
-            }
-            ChatScreen(
-                controller = controller,
-                modifier = Modifier.weight(1f),
-                theme = demoTheme,
-                config = ChatScreenConfig(showDateSeparators = true, showTime = true),
-                textRenderConfig = com.tencent.kuiklybase.chat.compose.core.ChatTextRenderConfig(
-                    showStreamingCursor = false,
-                ),
-                slots = ChatSlots(
-                    message = ChatMessageSlots(builders = ChatDefaultMessageBuilders.all()),
-                ),
-                conversationKey = "demo-group",
-                preset = ChatScreenPreset.IM,
-                callbacks = ChatCallbacks(
-                    onCopyToClipboard = { text -> statusBanner = "已复制：${text.take(18)}" },
-                    onLinkClick = { _, url -> statusBanner = "打开链接：$url" },
-                    onAttachmentClick = { _, attachment ->
-                        statusBanner = "附件：${attachment.name.ifBlank { "文件" }}"
+                },
+                message = ChatMessageSlots(builders = ChatDefaultMessageBuilders.all()),
+            ),
+            conversationKey = "demo-group",
+            preset = ChatScreenPreset.IM,
+            callbacks = ChatCallbacks(
+                onCopyToClipboard = { text -> statusBanner = "已复制：${text.take(18)}" },
+                onLinkClick = { _, url -> statusBanner = "打开链接：$url" },
+                onAttachmentClick = { _, attachment ->
+                    statusBanner = "附件：${attachment.name.ifBlank { "文件" }}"
+                },
+                onMessageLongPressWithPosition = if (!isIOS || pagerId.isBlank()) null else { message, x, y, w, h ->
+                    if (message.isDeleted || message.status == MessageStatus.SENDING) return@ChatCallbacks
+                    showIosNativeMenu(
+                        pagerId = pagerId,
+                        controller = controller,
+                        message = message,
+                        xPt = with(density) { x.toDp().value },
+                        yPt = with(density) { y.toDp().value },
+                        wPt = with(density) { w.toDp().value },
+                        hPt = with(density) { h.toDp().value },
+                        onStatus = { statusBanner = it },
+                    )
+                },
+            ),
+            im = ChatImConfig(
+                mentionCandidates = listOf(alice, bob),
+                audioPlayer = audioPlayer,
+                onBatchForward = { messages -> statusBanner = "已转发 ${messages.size} 条消息" },
+                onBatchDelete = { messages ->
+                    messages.forEach { controller.dispatch(ChatIntent.DeleteMessage(it.id)) }
+                    controller.exitSelectionMode()
+                    statusBanner = "已删除 ${messages.size} 条消息"
+                },
+                onSaveImage = { _, attachment -> statusBanner = "已保存 ${attachment.name.ifBlank { "图片" }}" },
+                onForwardImage = { _, attachment -> statusBanner = "已转发 ${attachment.name.ifBlank { "图片" }}" },
+                onLocationClick = { _, location -> statusBanner = "位置：${location.name.ifBlank { location.address }}" },
+                actions = ChatImActions(
+                    onToggleReaction = { message, emoji ->
+                        controller.toggleReaction(message.id, emoji)
+                        statusBanner = "已切换 $emoji 回应"
                     },
-                    onMessageLongPressWithPosition = if (!isIOS || pagerId.isBlank()) null else { message, x, y, w, h ->
-                        if (message.isDeleted || message.status == MessageStatus.SENDING) return@ChatCallbacks
-                        showIosNativeMenu(
-                            pagerId = pagerId,
-                            controller = controller,
-                            message = message,
-                            xPt = with(density) { x.toDp().value },
-                            yPt = with(density) { y.toDp().value },
-                            wPt = with(density) { w.toDp().value },
-                            hPt = with(density) { h.toDp().value },
-                            onStatus = { statusBanner = it },
-                        )
+                    onEditMessage = { message, text ->
+                        controller.editMessageText(message.id, text)
+                        statusBanner = "已编辑消息"
+                    },
+                    onRecallMessage = { message ->
+                        controller.recallMessage(message.id)
+                        statusBanner = "消息已撤回"
+                    },
+                    onTogglePin = { message ->
+                        controller.setMessagePinned(message.id, !message.isPinned)
+                        statusBanner = if (message.isPinned) "已取消置顶" else "已置顶"
+                    },
+                    onForwardMessage = { _ -> statusBanner = "已转发 1 条消息" },
+                    onDeleteMessage = { message ->
+                        controller.dispatch(ChatIntent.DeleteMessage(message.id))
+                        statusBanner = "消息已删除"
+                    },
+                    onThreadClick = { _ -> statusBanner = "演示消息暂不展示线程" },
+                    extraActions = { message ->
+                        listOf(ChatImMessageAction("sender", "查看发送者") {
+                            statusBanner = "发送者：${message.author.name}"
+                        })
                     },
                 ),
-                im = ChatImConfig(
-                    mentionCandidates = listOf(alice, bob),
-                    audioPlayer = audioPlayer,
-                    onBatchForward = { messages -> statusBanner = "已转发 ${messages.size} 条消息" },
-                    onBatchDelete = { messages ->
-                        messages.forEach { controller.dispatch(ChatIntent.DeleteMessage(it.id)) }
-                        controller.exitSelectionMode()
-                        statusBanner = "已删除 ${messages.size} 条消息"
-                    },
-                    onSaveImage = { _, attachment -> statusBanner = "已保存 ${attachment.name.ifBlank { "图片" }}" },
-                    onForwardImage = { _, attachment -> statusBanner = "已转发 ${attachment.name.ifBlank { "图片" }}" },
-                    onLocationClick = { _, location -> statusBanner = "位置：${location.name.ifBlank { location.address }}" },
-                    actions = ChatImActions(
-                        onToggleReaction = { message, emoji ->
-                            controller.toggleReaction(message.id, emoji)
-                            statusBanner = "已切换 $emoji 回应"
-                        },
-                        onEditMessage = { message, text ->
-                            controller.editMessageText(message.id, text)
-                            statusBanner = "已编辑消息"
-                        },
-                        onRecallMessage = { message ->
-                            controller.recallMessage(message.id)
-                            statusBanner = "消息已撤回"
-                        },
-                        onTogglePin = { message ->
-                            controller.setMessagePinned(message.id, !message.isPinned)
-                            statusBanner = if (message.isPinned) "已取消置顶" else "已置顶"
-                        },
-                        onForwardMessage = { _ -> statusBanner = "已转发 1 条消息" },
-                        onDeleteMessage = { message ->
-                            controller.dispatch(ChatIntent.DeleteMessage(message.id))
-                            statusBanner = "消息已删除"
-                        },
-                        onThreadClick = { _ -> statusBanner = "演示消息暂不展示线程" },
-                        extraActions = { message ->
-                            listOf(ChatImMessageAction("sender", "查看发送者") {
-                                statusBanner = "发送者：${message.author.name}"
-                            })
-                        },
-                    ),
-                ),
-            )
-        }
+            ),
+        )
         if (statusBanner.isNotEmpty()) {
             Box(
                 modifier = Modifier

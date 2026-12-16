@@ -1,0 +1,6 @@
+# Parent rules ignore generated JavaScript. Keep the authored site scripts
+# and the reproducible compiled runtime bundle used by this static demo.
+!/*.js
+!/scripts/*.cjs
+!/runtime/*.js
+!/runtime/page/*.js

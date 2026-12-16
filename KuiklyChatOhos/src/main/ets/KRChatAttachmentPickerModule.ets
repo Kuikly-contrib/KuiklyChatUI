@@ -67,7 +67,7 @@ export class KRChatAttachmentPickerModule extends KuiklyRenderBaseModule {
       return;
     }
 
-    const payload = parseJsonParams<PickParams>(params);
+    const payload = parsePickParams(params);
     const source = payload.source ?? '';
     this.pendingCallback = callback;
 
@@ -211,14 +211,14 @@ export class KRChatAttachmentPickerModule extends KuiklyRenderBaseModule {
   }
 }
 
-function parseJsonParams<T>(params: KRAny): T {
+function parsePickParams(params: KRAny): PickParams {
   if (typeof params === 'string') {
-    return JSON.parse(params) as T;
+    return JSON.parse(params) as PickParams;
   }
   if (typeof params === 'object' && params !== null) {
-    return params as T;
+    return params as PickParams;
   }
-  return {} as T;
+  return {};
 }
 
 function readErrorMessage(error: Object): string {
@@ -279,7 +279,7 @@ function attachmentKind(mimeType: string): string {
 }
 
 async function readUriBytes(uri: string): Promise<Uint8Array | null> {
-  let file: File | null = null;
+  let file: fileIo.File | null = null;
   try {
     file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
     const stat = fileIo.statSync(file.fd);

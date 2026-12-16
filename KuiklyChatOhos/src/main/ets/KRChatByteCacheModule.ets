@@ -1,4 +1,5 @@
 import { KRAny, KuiklyRenderBaseModule, KuiklyRenderCallback } from '@kuikly-open/render';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 
@@ -98,9 +99,15 @@ function normalizeNamespace(namespace: string): string {
 }
 
 function sha256Hex(value: string): string {
-  const digest = new util.Hash('sha256');
-  digest.update(value);
-  return digest.digest('hex');
+  const md = cryptoFramework.createMd('SHA256');
+  const encoded = new util.TextEncoder().encodeInto(value);
+  md.updateSync({ data: encoded });
+  const digest = md.digestSync();
+  let hex = '';
+  for (let i = 0; i < digest.data.length; i++) {
+    hex += digest.data[i].toString(16).padStart(2, '0');
+  }
+  return hex;
 }
 
 export class KRChatByteCacheModule extends KuiklyRenderBaseModule {
@@ -114,7 +121,7 @@ export class KRChatByteCacheModule extends KuiklyRenderBaseModule {
 
   call(method: string, params: KRAny, callback: KuiklyRenderCallback | null): KRAny {
     if (method === 'configure') {
-      const payload = parseJsonParams<ConfigureParams>(params);
+      const payload = parseConfigureParams(params);
       const namespace = payload.namespace ?? DEFAULT_NAMESPACE;
       const cacheRoot = `${getContext(this).cacheDir}`;
       this.store = new ChatFileByteStore(namespace, cacheRoot);
@@ -165,14 +172,14 @@ export class KRChatByteCacheModule extends KuiklyRenderBaseModule {
   }
 }
 
-function parseJsonParams<T>(params: KRAny): T {
+function parseConfigureParams(params: KRAny): ConfigureParams {
   if (typeof params === 'string') {
-    return JSON.parse(params) as T;
+    return JSON.parse(params) as ConfigureParams;
   }
   if (typeof params === 'object' && params !== null) {
-    return params as T;
+    return params as ConfigureParams;
   }
-  return {} as T;
+  return {};
 }
 
 function parseArrayParams(params: KRAny): KRAny[] {

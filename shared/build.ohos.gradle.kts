@@ -1,5 +1,6 @@
 plugins {
     kotlin("multiplatform")
+    kotlin("plugin.compose")
     kotlin("native.cocoapods")
     id("com.android.library")
     id("com.google.devtools.ksp")
@@ -48,7 +49,6 @@ kotlin {
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyOhosVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyOhosVersion()}")
                 implementation(project(":kuiklychat-compose"))
-                implementation(project(":kuiklychat-compat"))
                 implementation(project(":kuiklychat-ai"))
 
             }

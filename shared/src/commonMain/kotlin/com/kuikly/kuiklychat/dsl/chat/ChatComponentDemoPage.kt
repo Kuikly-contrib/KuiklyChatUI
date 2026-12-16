@@ -1,12 +1,35 @@
 package com.kuikly.kuiklychat.dsl.chat
 
-import com.kuikly.kuiklychat.base.BasePager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.kuikly.kuiklychat.base.BridgeModule
+import com.kuikly.kuiklychat.module.KRSseModule
+import com.tencent.kuikly.compose.ComposeContainer
+import com.tencent.kuikly.compose.foundation.background
+import com.tencent.kuikly.compose.foundation.layout.Box
+import com.tencent.kuikly.compose.foundation.layout.Column
+import com.tencent.kuikly.compose.foundation.layout.Row
+import com.tencent.kuikly.compose.foundation.layout.Spacer
+import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
+import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
+import com.tencent.kuikly.compose.foundation.layout.height
+import com.tencent.kuikly.compose.foundation.layout.heightIn
+import com.tencent.kuikly.compose.foundation.layout.padding
+import com.tencent.kuikly.compose.foundation.layout.width
+import com.tencent.kuikly.compose.material3.Text
+import com.tencent.kuikly.compose.setContent
+import com.tencent.kuikly.compose.ui.Alignment
+import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.platform.LocalConfiguration
+import com.tencent.kuikly.compose.ui.text.font.FontWeight
+import com.tencent.kuikly.compose.ui.unit.dp
+import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.annotations.Page
-import com.tencent.kuikly.core.base.Color
-import com.tencent.kuikly.core.base.ViewBuilder
-import com.tencent.kuikly.core.layout.FlexDirection
+import com.tencent.kuikly.core.module.Module
 import com.tencent.kuikly.core.module.NetworkModule
-import com.tencent.kuikly.core.views.View
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage
 import com.tencent.kuiklybase.chat.compose.core.ChatMessageSender
@@ -14,9 +37,14 @@ import com.tencent.kuiklybase.chat.compose.core.ChatStreamEvent
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.chat.compose.core.ChatUser
 import com.tencent.kuiklybase.chat.compose.core.TextFormat
+import com.tencent.kuiklybase.chat.compose.core.chatByteCacheExternalModules
+import com.tencent.kuiklybase.chat.compose.ui.ChatDefaultMessageBuilders
+import com.tencent.kuiklybase.chat.compose.ui.ChatMessageSlots
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreen
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreenConfig
+import com.tencent.kuiklybase.chat.compose.ui.ChatSlots
 import com.tencent.kuiklybase.chat.kuiklyai.provider.LlmProvider
 import com.tencent.kuiklybase.chat.kuiklyai.provider.OpenAiCompatibleProvider
-import com.tencent.kuiklybase.chat.session.controller.ChatControllerSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,45 +54,45 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /**
- * Usage sample for the chat session: send a message and stream a Markdown reply.
+ * Usage sample for the Compose chat session: send a message and stream a Markdown reply.
  */
 @Page("chat_component_demo", supportInLocal = true)
-internal class ChatComponentDemoPage : BasePager() {
+internal class ChatComponentDemoPage : ComposeContainer() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var liveProvider: LlmProvider? = null
+    private var headerTitleState by mutableStateOf("Chat")
     private val controller = ChatController(
         currentUser = ChatUser(id = "me", name = "我"),
         scope = scope,
         sender = ChatMessageSender { message -> reply(message) },
     )
 
+    override fun createExternalModules(): Map<String, Module> =
+        super.createExternalModules().orEmpty() +
+            chatByteCacheExternalModules() +
+            (BridgeModule.MODULE_NAME to BridgeModule()) +
+            (KRSseModule.MODULE_NAME to KRSseModule())
+
+    override fun willInit() {
+        super.willInit()
+        setContent {
+            ChatComponentDemoContent(
+                controller = controller,
+                headerTitle = headerTitleState,
+            )
+        }
+    }
+
     override fun created() {
         super.created()
         liveProvider = createLiveProvider()
+        headerTitleState = if (liveProvider == null) "Chat" else "Chat · SSE"
     }
 
     override fun pageWillDestroy() {
         controller.dispose()
         scope.cancel()
         super.pageWillDestroy()
-    }
-
-    override fun body(): ViewBuilder {
-        val ctx = this
-        return {
-            View {
-                attr {
-                    flex(1f)
-                    flexDirection(FlexDirection.COLUMN)
-                    backgroundColor(Color(CHAT_COMPONENT_DEMO_THEME.backgroundColor))
-                }
-                ChatControllerSession(
-                    controller = ctx.controller,
-                    theme = CHAT_COMPONENT_DEMO_THEME,
-                    headerTitle = if (ctx.liveProvider == null) "Chat" else "Chat · SSE",
-                )
-            }
-        }
     }
 
     private fun createLiveProvider(): LlmProvider? {
@@ -91,6 +119,67 @@ internal class ChatComponentDemoPage : BasePager() {
             }
             emit(ChatStreamEvent.Completed)
         }
+    }
+}
+
+@Composable
+private fun ChatComponentDemoContent(
+    controller: ChatController,
+    headerTitle: String,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(CHAT_COMPONENT_DEMO_THEME.backgroundColor)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(CHAT_COMPONENT_DEMO_THEME.composerColor))
+                .padding(top = LocalConfiguration.current.statusBarHeight.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(4.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = headerTitle,
+                        color = Color(CHAT_COMPONENT_DEMO_THEME.incomingTextColor),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Compose DSL · 流式 Markdown",
+                        color = Color(CHAT_COMPONENT_DEMO_THEME.inkSoftColor),
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(Color(CHAT_COMPONENT_DEMO_THEME.borderColor)),
+            )
+        }
+        ChatScreen(
+            controller = controller,
+            modifier = Modifier.weight(1f),
+            theme = CHAT_COMPONENT_DEMO_THEME,
+            config = ChatScreenConfig(
+                showDateSeparators = true,
+                showTime = true,
+            ),
+            slots = ChatSlots(
+                message = ChatMessageSlots(builders = ChatDefaultMessageBuilders.standard()),
+            ),
+            conversationKey = "chat-component-demo",
+        )
     }
 }
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.yukiykchen.kuiklychatui.demo-site</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/yukiykchen/.local/share/fnm/node-versions/v26.7.0/installation/bin/node</string>
+    <string>/Users/yukiykchen/project/KuiklyChatUI/demo-site/scripts/serve-demo.cjs</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/yukiykchen/project/KuiklyChatUI</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/kuiklychatui-demo-8099.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/kuiklychatui-demo-8099.err</string>
+</dict>
+</plist>
