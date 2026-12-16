@@ -10,22 +10,26 @@ import androidx.compose.runtime.setValue
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.border
 import com.tencent.kuikly.compose.foundation.clickable
+import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.Row
 import com.tencent.kuikly.compose.foundation.layout.Spacer
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
+import com.tencent.kuikly.compose.foundation.layout.heightIn
 import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
+import com.tencent.kuikly.compose.foundation.text.BasicTextField
 import com.tencent.kuikly.compose.material3.Text
-import com.tencent.kuikly.compose.material3.TextField
-import com.tencent.kuikly.compose.material3.TextFieldDefaults
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.draw.clip
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.graphics.SolidColor
+import com.tencent.kuikly.compose.ui.text.TextRange
 import com.tencent.kuikly.compose.ui.text.TextStyle
+import com.tencent.kuikly.compose.ui.text.input.TextFieldValue
 import com.tencent.kuikly.compose.ui.focus.FocusRequester
 import com.tencent.kuikly.compose.ui.focus.focusRequester
 import com.tencent.kuikly.compose.ui.unit.dp
@@ -35,7 +39,6 @@ import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatIntent
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
-import com.tencent.kuiklybase.chat.compose.core.MessagePart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -51,6 +54,7 @@ internal fun ChatComposer(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val im = LocalChatIm.current
     val focusRequester = remember(controller) { FocusRequester() }
     LaunchedEffect(controller, config.autofocus) {
         if (config.autofocus) focusRequester.requestFocus()
@@ -59,8 +63,8 @@ internal fun ChatComposer(
     val state = controller.collectChatState()
     val input = state.draftText
     val pendingAttachments = state.draftAttachments
-    val isSending = state.isSending
-    val canSend = (input.isNotBlank() || pendingAttachments.isNotEmpty()) && !isSending
+    val isSending = im == null && state.isSending
+    val canSend = (input.isNotBlank() || pendingAttachments.isNotEmpty()) && !isSending && config.composerAllowSubmit
     val sessionError = state.error
     val attachmentRequest = callbacks.onAttachmentRequest
     val commandPick = callbacks.pickAttachmentsFromCommand
@@ -68,15 +72,16 @@ internal fun ChatComposer(
         ChatAttachmentCommandTile.entries.toList()
     }
     var showAttachmentSheet by remember(controller) { mutableStateOf(false) }
+    var showEmojiPicker by remember(controller) { mutableStateOf(false) }
+    var voiceMode by remember(controller) { mutableStateOf(false) }
     val useCommandSheet = commandPick != null
 
     fun sendOrStop() {
         if (isSending) {
             controller.dispatch(ChatIntent.StopGeneration)
         } else if (canSend) {
-            submit(input, pendingAttachments, controller) {
-                controller.clearDraft()
-                callbacks.onTextChanged?.invoke("")
+            if (submitImDraft(controller, im, input, pendingAttachments)) {
+                callbacks.onTextChanged?.invoke(controller.state.draftText)
             }
         }
     }
@@ -98,17 +103,40 @@ internal fun ChatComposer(
         }
     }
 
+    var textFieldValue by remember(controller) {
+        mutableStateOf(TextFieldValue(text = input, selection = TextRange(input.length)))
+    }
+    var lastDispatchedDraft by remember(controller) { mutableStateOf(input) }
+    LaunchedEffect(input) {
+        if (input != lastDispatchedDraft && input != textFieldValue.text) {
+            textFieldValue = TextFieldValue(text = input, selection = TextRange(input.length))
+        }
+        if (input == lastDispatchedDraft || input != textFieldValue.text) {
+            lastDispatchedDraft = input
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(Color(theme.composerColor))
-            .padding(
-                start = theme.contentPadding.dp,
-                end = theme.contentPadding.dp,
-                top = theme.contentPadding.dp,
-                bottom = theme.contentPadding.dp + config.composerBottomInsetDp.dp,
-            )
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Color(theme.borderColor)),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = theme.contentPadding.dp,
+                    end = theme.contentPadding.dp,
+                    top = 10.dp,
+                    bottom = 10.dp + config.composerBottomInsetDp.dp,
+                )
+        ) {
         if (sessionError != null) {
             Text(
                 text = "${strings.failed}: ${sessionError.message}",
@@ -202,107 +230,136 @@ internal fun ChatComposer(
                 Spacer(Modifier.width(8.dp))
             }
 
-            TextField(
-                value = input,
-                onValueChange = { value ->
-                    val safeValue = config.maxTextLength?.let { value.take(it) } ?: value
-                    controller.setDraft(safeValue)
-                    callbacks.onTextChanged?.invoke(safeValue)
-                },
-                placeholder = {
-                    Text(
-                        text = strings.inputPlaceholder,
-                        color = Color(theme.placeholderColor),
-                        fontSize = theme.fontSize.sp
-                    )
-                },
-                textStyle = TextStyle(
-                    color = Color(theme.incomingTextColor),
-                    fontSize = theme.fontSize.sp
-                ),
-                maxLines = config.maxLines,
-                shape = RoundedCornerShape(theme.bubbleRadius.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedTextColor = Color(theme.incomingTextColor),
-                    unfocusedTextColor = Color(theme.incomingTextColor),
-                    focusedContainerColor = Color(theme.composerColor),
-                    unfocusedContainerColor = Color(theme.composerColor),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = Color(theme.accentColor)
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(focusRequester)
-                    .border(1.dp, Color(theme.borderColor), RoundedCornerShape(theme.bubbleRadius.dp))
-                    .then(
-                        if (onKeyboardHeightChange != null) {
-                            Modifier.keyboardHeightChange { onKeyboardHeightChange(it.height) }
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
-            Spacer(Modifier.width(8.dp))
+            if (slots.composer.voiceRecorderContent != null) {
+                ChatPressableText(
+                    enabled = true,
+                    onClick = {
+                        voiceMode = !voiceMode
+                        if (voiceMode) showEmojiPicker = false
+                    },
+                    onClickLabel = strings.im.voice,
+                    modifier = Modifier.padding(end = 6.dp),
+                ) { _ ->
+                    Text(if (voiceMode) "⌨" else "🎤", fontSize = 20.sp)
+                }
+            }
 
-            if (slots.composerTrailingContent != null) {
-                slots.composerTrailingContent.invoke(isSending) {
-                    submit(input, pendingAttachments, controller) {
-                        controller.clearDraft()
-                        callbacks.onTextChanged?.invoke("")
+            if (voiceMode && slots.composer.voiceRecorderContent != null) {
+                Box(modifier = Modifier.weight(1f)) {
+                    slots.composer.voiceRecorderContent.invoke { voiceAttachment ->
+                        controller.sendMessage("", listOf(voiceAttachment), im?.ui?.quote ?: state.replyingTo)
+                        voiceMode = false
                     }
                 }
             } else {
-                val sendEnabled = isSending || canSend
-                val sendBaseColor = when {
-                    isSending -> theme.errorColor
-                    canSend -> theme.accentColor
-                    else -> theme.borderColor
-                }
-                ChatPressableFilledButton(
-                    enabled = sendEnabled,
-                    onClick = {
-                        if (isSending) {
-                            controller.dispatch(ChatIntent.StopGeneration)
-                        } else if (canSend) {
-                            submit(input, pendingAttachments, controller) {
-                                controller.clearDraft()
-                                callbacks.onTextChanged?.invoke("")
-                            }
-                        }
-                    },
-                    theme = theme,
-                    baseColor = sendBaseColor,
-                    modifier = Modifier.height(48.dp),
-                    onClickLabel = if (isSending) CHAT_ACCESSIBILITY_STOP else CHAT_ACCESSIBILITY_SEND,
-                    shapeRadius = theme.bubbleRadius.dp,
+                val inputShape = RoundedCornerShape(20.dp)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp, max = 112.dp)
+                        .clip(inputShape)
+                        .background(Color(theme.surfaceMutedColor), inputShape)
+                        .border(1.dp, Color(theme.borderColor), inputShape)
+                        .clickable { focusRequester.requestFocus() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(
-                        text = if (isSending) strings.stop else strings.send,
-                        color = Color(
-                            if (canSend || isSending) {
-                                theme.outgoingTextColor
+                    BasicTextField(
+                        value = textFieldValue,
+                        onValueChange = { next ->
+                            val clampedText = config.maxTextLength?.let { next.text.take(it) } ?: next.text
+                            val clampedValue = if (clampedText == next.text) {
+                                next
                             } else {
-                                theme.placeholderColor
-                            },
+                                next.copy(
+                                    text = clampedText,
+                                    selection = TextRange(
+                                        next.selection.start.coerceIn(0, clampedText.length),
+                                        next.selection.end.coerceIn(0, clampedText.length),
+                                    ),
+                                )
+                            }
+                            textFieldValue = clampedValue
+                            if (clampedValue.text != lastDispatchedDraft) {
+                                lastDispatchedDraft = clampedValue.text
+                                controller.setDraft(clampedValue.text)
+                                callbacks.onTextChanged?.invoke(clampedValue.text)
+                            }
+                        },
+                        textStyle = TextStyle(
+                            color = Color(theme.incomingTextColor),
+                            fontSize = theme.fontSize.sp,
                         ),
-                        fontSize = theme.smallFontSize.sp,
-                        modifier = Modifier.padding(horizontal = 14.dp),
+                        cursorBrush = SolidColor(Color(theme.accentColor)),
+                        maxLines = config.maxLines,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .then(
+                                if (onKeyboardHeightChange != null) {
+                                    Modifier.keyboardHeightChange { onKeyboardHeightChange(it.height) }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (textFieldValue.text.isEmpty()) {
+                                    Text(
+                                        text = strings.inputPlaceholder,
+                                        color = Color(theme.placeholderColor),
+                                        fontSize = theme.fontSize.sp,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
                     )
                 }
             }
-        }
-        }
-    }
-}
+            if (slots.composer.emojiPickerContent != null) {
+                ChatPressableText(
+                    enabled = true,
+                    onClick = {
+                        showEmojiPicker = !showEmojiPicker
+                        if (showEmojiPicker) voiceMode = false
+                    },
+                    onClickLabel = "Emoji",
+                    modifier = Modifier.padding(start = 6.dp),
+                ) { _ ->
+                    Text("😊", fontSize = 20.sp)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
 
-private fun submit(
-    input: String,
-    attachments: List<MessagePart.Attachment>,
-    controller: ChatController,
-    onAccepted: () -> Unit,
-) {
-    if (controller.sendMessage(input, attachments)) {
-        onAccepted()
+            if (slots.composerTrailingContent != null) {
+                slots.composerTrailingContent.invoke(isSending, ::sendOrStop)
+            } else {
+                ComposerSendButton(
+                    isSending = isSending,
+                    canSend = canSend,
+                    theme = theme,
+                    onClick = ::sendOrStop,
+                )
+            }
+        }
+        if (showEmojiPicker && slots.composer.emojiPickerContent != null) {
+            Spacer(Modifier.height(8.dp))
+            slots.composer.emojiPickerContent.invoke(
+                { emoji ->
+                    val next = config.maxTextLength?.let { (textFieldValue.text + emoji).take(it) } ?: (textFieldValue.text + emoji)
+                    textFieldValue = TextFieldValue(text = next, selection = TextRange(next.length))
+                    lastDispatchedDraft = next
+                    controller.setDraft(next)
+                    callbacks.onTextChanged?.invoke(next)
+                },
+                { showEmojiPicker = false },
+            )
+        }
+        }
+        }
     }
 }

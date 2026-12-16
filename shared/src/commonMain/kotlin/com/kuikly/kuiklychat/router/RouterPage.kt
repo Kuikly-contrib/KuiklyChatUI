@@ -111,6 +111,36 @@ internal class RouterPage : BasePager() {
                 }
             }
 
+            View {
+                attr {
+                    allCenter()
+                    marginLeft(20f)
+                    marginRight(20f)
+                    marginBottom(20f)
+                }
+                View {
+                    attr {
+                        size(220f, 48f)
+                        borderRadius(8f)
+                        backgroundColor(Color(0xFF7C3AED))
+                        allCenter()
+                    }
+                    Text {
+                        attr {
+                            text("IM 聊天 Demo")
+                            fontSize(17f)
+                            fontWeightSemisolid()
+                            color(Color.WHITE)
+                        }
+                    }
+                    event {
+                        click {
+                            ctx.jumpPage("compose_im_demo")
+                        }
+                    }
+                }
+            }
+
         }
 
     }

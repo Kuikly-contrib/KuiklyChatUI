@@ -9,6 +9,10 @@ internal fun hasBlockMarkdownSyntax(content: String): Boolean {
             trimmed.startsWith(">") ||
             trimmed.startsWith("- ") ||
             trimmed.startsWith("* ") ||
+            trimmed.startsWith("$$") ||
+            trimmed.startsWith("---") ||
+            trimmed.startsWith("***") ||
+            trimmed.contains("==") ||
             trimmed.matches(BLOCK_ORDERED_LIST_REGEX) ||
             trimmed.count { it == '|' } >= 2
     }

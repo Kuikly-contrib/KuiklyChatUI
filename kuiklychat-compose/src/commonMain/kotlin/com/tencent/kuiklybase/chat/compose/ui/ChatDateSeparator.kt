@@ -10,6 +10,7 @@ import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.text.style.TextAlign
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage
@@ -70,19 +71,25 @@ internal fun ChatDateSeparator(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = Color(theme.dateSeparatorTextColor),
-            fontSize = theme.smallFontSize.sp,
+        Box(
             modifier = Modifier
                 .background(
                     color = Color(theme.dateSeparatorBgColor),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(999.dp),
                 )
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = Color(theme.dateSeparatorTextColor),
+                fontSize = theme.smallFontSize.sp,
+                lineHeight = (theme.smallFontSize + 2f).sp,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

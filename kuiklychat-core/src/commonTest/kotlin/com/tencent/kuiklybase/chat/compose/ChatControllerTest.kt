@@ -14,6 +14,7 @@ import com.tencent.kuiklybase.chat.compose.core.ChatStreamEvent
 import com.tencent.kuiklybase.chat.compose.core.ChatUser
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 import com.tencent.kuiklybase.chat.compose.core.MessageStatus
+import com.tencent.kuiklybase.chat.compose.core.QuotedPreview
 import com.tencent.kuiklybase.chat.compose.core.SYSTEM_CHAT_USER
 import com.tencent.kuiklybase.chat.compose.core.TextFormat
 import com.tencent.kuiklybase.chat.compose.core.groupStatus
@@ -31,6 +32,30 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ChatControllerTest {
+    @Test
+    fun quotedReplyReachesTheSenderAndSurvivesRetry() = runTest(StandardTestDispatcher()) {
+        val submissions = mutableListOf<ChatMessage>()
+        val quote = QuotedPreview("original", "林嘉", "请帮我验收")
+        val controller = ChatController(ChatUser("me"), backgroundScope, sender = ChatMessageSender { message ->
+            flow {
+                submissions += message
+                if (submissions.size == 1) emit(ChatStreamEvent.Failed(ChatError("offline")))
+                else emit(ChatStreamEvent.Completed)
+            }
+        })
+
+        assertTrue(controller.sendMessage("收到", emptyList(), quote))
+        testScheduler.runCurrent()
+        val failed = controller.state.messages.single()
+        assertEquals(MessageStatus.FAILED, failed.status)
+        controller.retryMessage(failed.id)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(quote, quote), submissions.map { it.quotedPreview })
+        assertEquals(listOf("original", "original"), submissions.map { it.replyToId })
+        assertEquals(MessageStatus.SENT, controller.state.messages.single().status)
+    }
+
     @Test
     fun sendWithoutSenderAddsSentMessage() = runTest {
         val user = ChatUser("user", "Yuki")

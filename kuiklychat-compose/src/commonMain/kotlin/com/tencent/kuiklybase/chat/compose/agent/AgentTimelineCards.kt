@@ -1,7 +1,13 @@
 package com.tencent.kuiklybase.chat.compose.agent
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.border
 import com.tencent.kuikly.compose.foundation.clickable
@@ -66,7 +72,7 @@ public fun AgentSessionCard(
 }
 
 @Composable
-private fun AgentCardFrame(
+internal fun AgentCardFrame(
     title: String,
     badge: String = "",
     theme: AgentCardTheme,
@@ -106,7 +112,7 @@ private fun AgentCardFrame(
 }
 
 @Composable
-private fun AgentCardBody(text: String, theme: AgentCardTheme, maxLines: Int = 6) {
+internal fun AgentCardBody(text: String, theme: AgentCardTheme, maxLines: Int = 6) {
     if (text.isBlank()) return
     Spacer(Modifier.size(6.dp))
     Text(
@@ -144,21 +150,26 @@ private fun AgentToolCard(
             formatted.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
     }
-    val (resolvedBody, jsonNodes) = if (open) {
-        remember(record.recordId, record.revision, record.input, record.output, record.diff, record.incomplete) {
-            val rawBody = buildAgentToolBody(record)
-            val body = AgentCredentialMasker.mask(rawBody)
-            val plainBody = listOfNotNull(
-                cleanSummary.takeIf { it.isNotBlank() },
-                body.takeIf { it.isNotBlank() },
-                if (record.incomplete) strings.incompleteHint else null,
-            ).joinToString("\n\n")
-            val jsonText = if (record.incomplete) null else pickAgentToolJsonText(record)?.let(AgentCredentialMasker::mask)
-            val parsedNodes = jsonText?.let(AgentJsonTree::parse).orEmpty()
-            val jsonRoot = parsedNodes.firstOrNull()?.label.orEmpty()
-            val displayBody = if (parsedNodes.isNotEmpty()) "JSON · $jsonRoot" else plainBody
-            displayBody to parsedNodes
+    var asyncResult by remember(record.recordId, record.revision, record.input, record.output, record.diff, record.incomplete) {
+        val rawLen = (record.input?.length ?: 0) + (record.output?.length ?: 0) + (record.diff?.length ?: 0)
+        mutableStateOf(
+            if (open && rawLen <= 2048) {
+                computeToolDisplay(record, cleanSummary, strings)
+            } else {
+                null
+            },
+        )
+    }
+    LaunchedEffect(open, record.recordId, record.revision, record.input, record.output, record.diff, record.incomplete) {
+        if (!open) return@LaunchedEffect
+        if (asyncResult != null) return@LaunchedEffect
+        val computed = withContext(Dispatchers.Default) {
+            computeToolDisplay(record, cleanSummary, strings)
         }
+        asyncResult = computed
+    }
+    val (resolvedBody, jsonNodes) = if (open) {
+        asyncResult ?: (cleanSummary.ifBlank { "正在解析…" } to emptyList())
     } else {
         "" to emptyList()
     }
@@ -188,6 +199,33 @@ private fun AgentToolCard(
         AgentIncompleteRecordAction(record.recordId, theme, strings, onAction)
     }
 }
+
+private fun computeToolDisplay(
+    record: AgentCardRecord,
+    cleanSummary: String,
+    strings: AgentStrings,
+): Pair<String, List<AgentJsonTreeNode>> {
+    val jsonText = if (record.incomplete) null else pickAgentToolJsonText(record)
+    val parsedNodes = jsonText?.let(AgentJsonTree::parse).orEmpty().map { maskTreeNode(it) }
+    if (parsedNodes.isNotEmpty()) {
+        val jsonRoot = parsedNodes.firstOrNull()?.label.orEmpty()
+        return "JSON · $jsonRoot" to parsedNodes
+    }
+    val rawBody = buildAgentToolBody(record)
+    val body = AgentCredentialMasker.mask(rawBody)
+    val plainBody = listOfNotNull(
+        cleanSummary.takeIf { it.isNotBlank() },
+        body.takeIf { it.isNotBlank() },
+        if (record.incomplete) strings.incompleteHint else null,
+    ).joinToString("\n\n")
+    return plainBody to emptyList()
+}
+
+private fun maskTreeNode(node: AgentJsonTreeNode): AgentJsonTreeNode =
+    node.copy(
+        preview = AgentCredentialMasker.mask(node.preview),
+        children = node.children.map(::maskTreeNode),
+    )
 
 @Composable
 private fun AgentReasoningCard(
@@ -297,70 +335,6 @@ private fun AgentFileChangeCard(record: AgentCardRecord, modifier: Modifier, the
         title = record.title, badge = stats.ifBlank { strings.fileChangeBadge }, theme = theme,
         modifier = modifier, leadingGlyph = AgentGlyph.FILES,
     ) {
-        if (record.incomplete) {
-            Spacer(Modifier.size(6.dp))
-            Text(
-                strings.incompleteCompactHint, fontSize = 11.sp, color = theme.accent,
-                modifier = Modifier.clickable { onAction(AgentCardAction.FetchFullRecord(record.recordId)) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun AgentNoticeCard(record: AgentCardRecord, modifier: Modifier, theme: AgentCardTheme) {
-    val level = record.level?.lowercase().orEmpty()
-    val surface = when (level) { "error" -> theme.failedSurface; "warning" -> theme.warningSurface; else -> theme.surface }
-    val border = when (level) { "error" -> theme.failed; "warning" -> theme.warning; else -> theme.line }
-    AgentCardFrame(
-        title = record.title, badge = record.code.orEmpty(), theme = theme, modifier = modifier,
-        leadingGlyph = if (level == "error") AgentGlyph.ERROR else AgentGlyph.SPARKLES,
-        leadingTint = if (level == "error") theme.failed else theme.inkSoft,
-        surface = surface, border = border,
-    ) { AgentCardBody(record.body, theme) }
-}
-
-@Composable
-private fun AgentRunCard(record: AgentCardRecord, modifier: Modifier, theme: AgentCardTheme) {
-    val state = record.runState ?: AgentRunState.ACTIVE
-    val outcome = record.runOutcome
-    val (surface, border) = when {
-        outcome == AgentRunOutcome.FAILED || outcome == AgentRunOutcome.INTERRUPTED -> theme.failedSurface to theme.failed
-        outcome == AgentRunOutcome.COMPLETED || outcome == AgentRunOutcome.CANCELLED -> theme.successSurface to theme.success
-        state == AgentRunState.ACTIVE -> theme.runningSurface to theme.accent
-        else -> theme.warningSurface to theme.warning
-    }
-    AgentCardFrame(
-        title = record.title, badge = record.runId?.takeIf { it.isNotBlank() }.orEmpty(),
-        theme = theme, modifier = modifier, surface = surface, border = border,
-    ) { AgentCardBody(record.body, theme) }
-}
-
-@Composable
-private fun AgentArtifactCard(record: AgentCardRecord, modifier: Modifier, theme: AgentCardTheme, strings: AgentStrings) {
-    AgentCardFrame(
-        title = record.title.ifBlank { strings.artifactDefaultTitle }, badge = strings.artifactBadge,
-        theme = theme, modifier = modifier, leadingGlyph = AgentGlyph.FILE_TEXT,
-    ) { AgentCardBody(record.body, theme) }
-}
-
-@Composable
-private fun AgentUnsupportedCard(record: AgentCardRecord, modifier: Modifier, theme: AgentCardTheme, strings: AgentStrings) {
-    AgentCardFrame(title = record.title.ifBlank { strings.unsupportedTitle }, theme = theme, modifier = modifier) {
-        AgentCardBody(record.body, theme)
-    }
-}
-
-@Composable
-private fun AgentPlainMessageCard(
-    record: AgentCardRecord,
-    modifier: Modifier,
-    theme: AgentCardTheme,
-    strings: AgentStrings,
-    onAction: (AgentCardAction) -> Unit,
-) {
-    AgentCardFrame(title = strings.userLabel, theme = theme, modifier = modifier, surface = theme.surface) {
-        if (record.body.isNotBlank()) AgentCardBody(record.body, theme, maxLines = Int.MAX_VALUE)
         if (record.incomplete) {
             Spacer(Modifier.size(6.dp))
             Text(

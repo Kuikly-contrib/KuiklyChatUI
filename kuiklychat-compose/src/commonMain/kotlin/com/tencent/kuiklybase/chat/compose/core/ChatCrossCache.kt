@@ -130,7 +130,9 @@ public class ChatCrossCache(
 
 private fun String.isDirectPainterSource(): Boolean {
     val trimmed = trim()
-    return trimmed.startsWith("assets/") || trimmed.startsWith("content://")
+    return trimmed.startsWith("assets/") ||
+        trimmed.startsWith("assets://") ||
+        trimmed.startsWith("content://")
 }
 
 private fun resolveMediaMimeType(request: ChatMediaRequest): String {

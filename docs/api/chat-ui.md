@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.2.7` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.2.9` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.2.7-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.2.7-2.1.21`. HarmonyOS uses `1.2.7-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.2.9-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.2.9-2.1.21`. HarmonyOS uses `1.2.9-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -262,6 +262,82 @@ ChatScreen(
 ```
 
 `ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer style (`STANDARD`, `FLOATING_CAPSULE`, `AGENT_CARD`), liquid glass (`enableLiquidGlass`), external Agent run state (`isExternalGenerating`, `composerAllowSubmit`, generating/sending placeholders), bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer (`composerHeaderContent`, `composerAboveContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `pendingAttachmentsContent`, `errorBannerContent`), and message-content slots. `ChatCallbacks` additionally exposes `onStopGeneration` and `onComposerTopChanged` for Agent sessions and floating overlays.
+
+### Message Model (9 Variants) & Builders Dispatch
+
+Following Flyer Chat (`flutter_chat_core` + `flutter_chat_ui`), `kuiklychat-core` defines 9 canonical message variants (`ChatMessageVariant`, derived via `ChatMessage.messageVariant()`), while `kuiklychat-compose` provides the shared chat shell (`ChatScreen`, `ChatMessageList`, `ChatMessageRow`, `ChatComposer`) and dispatches message body rendering by type through `ChatSlots.message.builders` (`ChatMessageBuilders`):
+
+| Variant (`ChatMessageVariant`) | Core `MessagePart` | `ChatMessageBuilders` slot | Default when omitted | Official optional builder |
+|---|---|---|---|---|
+| `TEXT` | `MessagePart.Text` | `textMessageBuilder` | Built-in `TextPartContent` | — |
+| `TEXT_STREAM` | `MessagePart.TextStream` (or `Text` while `STREAMING`) | `textStreamMessageBuilder` | Built-in streaming text/Markdown | — |
+| `IMAGE` | `MessagePart.Attachment` (`image/*`) | `imageMessageBuilder` | Empty (renders nothing) | `ChatDefaultMessageBuilders.Image` |
+| `FILE` | `MessagePart.Attachment` (other MIME) | `fileMessageBuilder` | Empty (renders nothing) | `ChatDefaultMessageBuilders.File` |
+| `VIDEO` | `MessagePart.Attachment` (`video/*`) | `videoMessageBuilder` | Empty (renders nothing) | Host-injected (reference: `ChatDefaultMessageBuilders.Video`) |
+| `AUDIO` | `MessagePart.Attachment` (`audio/*`) | `audioMessageBuilder` | Empty (renders nothing) | Host-injected (reference: `ChatDefaultMessageBuilders.Audio`) |
+| `SYSTEM` | `MessagePart.SystemNotice` | `systemMessageBuilder` | Empty (renders nothing) | `ChatDefaultMessageBuilders.System` |
+| `CUSTOM` | `MessagePart.Custom` / `AgentCardContent` / `Location` | `customMessageBuilder` / `locationMessageBuilder` | `MessageRendererRegistry` or `unsupportedMessageBuilder` | Host-injected (`locationMessageBuilder` / `MessageRenderer`) |
+| `UNSUPPORTED` | `MessagePart.Unsupported` (or empty `parts`) | `unsupportedMessageBuilder` | Built-in unsupported notice | — |
+
+- Use `ChatDefaultMessageBuilders.standard()` to opt into the official image, file, and system notice renderers in one line; audio, video, location, and custom cards are injected by the host as needed.
+- Outer message chrome (avatar, grouping spacing, time/read status, tap/long-press/swipe-to-reply gestures, reactions, quote/pin banners, and `leading/trailing/top/bottom/header` slots) is always wrapped by `ChatMessageRow`.
+
+```kotlin
+ChatScreen(
+    controller = controller,
+    slots = ChatSlots(
+        message = ChatMessageSlots(
+            builders = ChatDefaultMessageBuilders.standard().copy(
+                audioMessageBuilder = { message, attachment, isMine, modifier, onClick ->
+                    MyVoiceBubble(message, attachment, isMine, modifier, onClick)
+                },
+                locationMessageBuilder = { message, location, isMine, modifier, onClick ->
+                    MyLocationCard(message, location, isMine, modifier, onClick)
+                },
+            ),
+        ),
+    ),
+)
+```
+
+### Compose IM
+
+`ChatImScreen` is the general-purpose entry for one-to-one and group rooms. It reuses the standard composer, bubble list, media loader and theme, and adds the IM behaviour that Agent chat does not need. `ChatScreen` stays the entry for Agent sessions.
+
+| Capability | Behaviour |
+|---|---|
+| Message menu | Long-press, or the accessibility action, opens a bottom sheet with quick reactions, reply, copy, edit, pin, forward, recall, delete and host `extraActions`. An entry appears only when its `ChatImActions` callback is set. Recall asks for confirmation and honours `canRecall`. |
+| Quoted reply | The quote reaches `ChatMessageSender` as `replyToId` and `quotedPreview` and survives retry. Tapping a quote scrolls to and highlights the original; quotes outside loaded history go to `onQuoteClick`. |
+| Edit | Edit loads the text into the composer under an edit banner. Sending calls `onEditMessage(message, newText)` and restores the earlier draft. |
+| Reactions | Chips wrap below the bubble. Own reactions are highlighted and tappable. |
+| Receipts | Outgoing messages show “已送达” when `metadata[CHAT_IM_DELIVERED_METADATA_KEY] == "true"`, “已读” for one reader and “N 人已读” for several readers in `readBy`. |
+| @mentions | `mentionCandidates` drives an @ suggestion list in the composer and highlights mentions in messages; mentions of the current user get a background. Use `extractChatImMentions` in the sender to build mention ids. |
+| Rich text | URLs become clickable through `ChatCallbacks.onLinkClick`. Messages of one to three emoji render large without a bubble. `linkPreviewLoader` adds a host-resolved link card; the SDK never fetches pages. |
+| Media | Tapping an image opens a full-screen pager over every image in the room. `audio/*` and `video/*` attachments render voice and video cards; playback stays with `onAttachmentClick`, and `attachmentDurationMillis` supplies durations. |
+| Unread | `firstUnreadMessageId` inserts a “以下为新消息” divider; compute it with `messages.firstUnreadMessageId(lastReadId, me.id)`. The typing row (`typingUsers` / `typingLabel`) is no longer rendered by ChatUI; the parameters remain on the API for compatibility. |
+
+```kotlin
+ChatImScreen(
+    controller = controller,
+    conversationKey = roomId,
+    mentionCandidates = room.members,
+    firstUnreadMessageId = controller.state.messages.firstUnreadMessageId(lastReadId, me.id),
+    callbacks = ChatCallbacks(onCopyToClipboard = clipboard::set, onLinkClick = { _, url -> router.open(url) }),
+    actions = ChatImActions(
+        onToggleReaction = { message, emoji -> api.react(message.id, emoji); controller.toggleReaction(message.id, emoji) },
+        onEditMessage = { message, text -> api.edit(message.id, text); controller.editMessageText(message.id, text) },
+        onRecallMessage = { message -> api.recall(message.id); controller.recallMessage(message.id) },
+        canRecall = { now() - it.createdAt < 2 * 60_000 },
+        onTogglePin = { message -> controller.setMessagePinned(message.id, !message.isPinned) },
+        onForwardMessage = { message -> router.pickRoom(message) },
+        linkPreviewLoader = { url -> api.unfurl(url) },
+    ),
+)
+```
+
+The helpers in `ChatControllerIm.kt` only rewrite local state through `upsertExternalMessage`. The host owns transport, permissions, persistence and server reconciliation. Apply remote read receipts with `controller.markReadBy(readerId, upToMessageId)`. Use one controller per room for independent drafts and history. An overridden `messageContent` or `messageRowContent` owns the whole row and bypasses the IM decorations, and a host `onMessageLongPress` replaces the built-in menu.
+
+会话列表组件（`ChatImConversationList` / `ChatImConversationItem` / `ChatImConversationStrings`）已从 ChatUI 移除，不再作为 SDK 的组成内容；宿主自行实现会话列表。
 
 ### ChatAgentComposer
 

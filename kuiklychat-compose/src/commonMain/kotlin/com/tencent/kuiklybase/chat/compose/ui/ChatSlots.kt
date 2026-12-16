@@ -10,6 +10,7 @@ import com.tencent.kuiklybase.chat.compose.core.LocalChatDateTimeFormatter
 import com.tencent.kuiklybase.chat.compose.core.ChatClock
 import com.tencent.kuiklybase.chat.compose.core.MessageGroupStatus
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
+import com.tencent.kuiklybase.chat.compose.markdown.ChatMarkdownBlockRenderer
 
 public enum class ChatComposerActionMode {
     IDLE,
@@ -110,6 +111,10 @@ public data class ChatSlots(
     /** Floating overlay content anchored above the composer (e.g. pending interaction dock). */
     val floatingOverlayContent: (@Composable () -> Unit)? = null,
     val composerContent: (@Composable (onKeyboardHeightChange: (Float) -> Unit) -> Unit)? = null,
+    val message: ChatMessageSlots = ChatMessageSlots(),
+    val composer: ChatComposerSlots = ChatComposerSlots(),
+    val list: ChatListSlots = ChatListSlots(),
+    val markdownCustomBlocks: Map<String, ChatMarkdownBlockRenderer> = emptyMap(),
     val modifier: Modifier = Modifier
 ) {
     public companion object {
@@ -164,11 +169,11 @@ public data class ChatCallbacks(
     val onStopGeneration: (() -> Unit)? = null,
     /** Reports the composer's top Y coordinate in root window coordinates for floating overlays. */
     val onComposerTopChanged: ((Float) -> Unit)? = null,
-    @Deprecated(
-        "Never wired; use ChatSlots.avatarContent until image-file media layer lands",
-        level = DeprecationLevel.WARNING,
-    )
-    val onLoadAvatar: ((userId: String, avatarUri: String) -> Any?)? = null
+    /** Optional IM action overrides; when set, merges with [ChatImConfig.actions]. */
+    val imActions: ChatImActions? = null,
+    val aiActions: ChatAiActions? = null,
+    val onSaveImage: ((ChatMessage, MessagePart.Attachment) -> Unit)? = null,
+    val onForwardImage: ((ChatMessage, MessagePart.Attachment) -> Unit)? = null,
 ) {
     public companion object {
         public val Empty: ChatCallbacks = ChatCallbacks()
@@ -203,8 +208,6 @@ public data class ChatScreenConfig(
     /** Requests focus when the composer first appears. */
     val autofocus: Boolean = false,
     val loadEarlierThresholdPx: Int = 120,
-    @Deprecated("Lazy items use message keys; this value is unused")
-    val estimatedMessageHeightPx: Int = 72,
     /** Max bubble width as a fraction of the list width (aligns with legacy `bubbleMaxWidthRatio`). */
     val bubbleMaxWidthRatio: Float = 0.8f,
     /**
@@ -229,6 +232,8 @@ public data class ChatScreenConfig(
     val enableMessageSelection: Boolean = false,
     val showScrollToBottomButton: Boolean = true,
     val beyondBoundsItemCount: Int = 3,
+    val preset: ChatScreenPreset = ChatScreenPreset.STANDARD,
+    val enableBuiltInImageViewer: Boolean = true,
 ) {
     public companion object {
         public val Default: ChatScreenConfig = ChatScreenConfig()

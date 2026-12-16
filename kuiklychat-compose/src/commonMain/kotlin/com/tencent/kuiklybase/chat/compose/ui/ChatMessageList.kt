@@ -46,6 +46,7 @@ import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.chat.compose.core.ChatUserResolver
 import com.tencent.kuiklybase.chat.compose.core.UserCache
 import com.tencent.kuiklybase.chat.compose.core.containsSystemNotice
+import com.tencent.kuiklybase.chat.compose.markdown.LocalChatListState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -128,17 +129,30 @@ internal fun ChatMessageList(
         mutableStateOf(!effectiveLoadingInitial && !hasInitialContent && conversationKey.isBlank())
     }
     var hasScrolledInitialBottom by remember(controller, conversationKey) { mutableStateOf(false) }
+    val animatedNewIds = rememberNewTailEntranceIds(controller, conversationKey, messages, initialRevealReady)
+    var wasNearBottom by remember(controller, conversationKey) { mutableStateOf(true) }
+
+    LaunchedEffect(tailSignature, initialRevealReady) {
+        if (initialRevealReady && messages.isNotEmpty()) {
+            val isOutgoingTail = lastMessage != null &&
+                (lastMessage.outgoing || lastMessage.author.id == controller.currentUser.id)
+            if (isOutgoingTail || wasNearBottom) {
+                androidx.compose.runtime.withFrameNanos { }
+                scrollState.scrollToBottom(force = true)
+            }
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { scrollState.isNearBottom(thresholdPx = 120) }
+            .distinctUntilChanged()
+            .collect { near -> wasNearBottom = near }
+    }
 
     LaunchedEffect(effectiveLoadingInitial) {
         if (effectiveLoadingInitial) {
             initialRevealReady = false
             hasScrolledInitialBottom = false
-        }
-    }
-
-    LaunchedEffect(tailSignature, initialRevealReady) {
-        if (initialRevealReady && messages.isNotEmpty()) {
-            scrollState.scrollToBottom(force = false)
         }
     }
 
@@ -255,6 +269,10 @@ internal fun ChatMessageList(
     val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
 
     ChatMessageSelectionHost(enabled = config.enableMessageSelection, theme = theme, strings = strings, config = config, callbacks = callbacks, modifier = modifier.fillMaxSize()) { effectiveCallbacks ->
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalChatListState provides listState,
+        LocalChatRenderEnv provides ChatRenderEnv(theme, strings, slots, mediaRuntime),
+    ) {
     val nowMillis = remember(messages.size) { config.dateSeparatorClock.nowMillis() }
 
     Box(modifier = Modifier.fillMaxSize().pointerInput(onDismissKeyboard) {
@@ -334,6 +352,7 @@ internal fun ChatMessageList(
                         latestResolver = latestResolver,
                         resolverAvailable = resolverAvailable,
                         reserveSenderNameSpace = reserveSenderNameSpace,
+                        animateEntrance = rawMessage.id in animatedNewIds,
                     )
                 }
             }
@@ -356,11 +375,12 @@ internal fun ChatMessageList(
                 unreadCount = state.unreadCount,
                 theme = theme,
                 slots = slots,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp),
             )
         }
 
         ChatInitialRevealSkeletonOverlay(initialRevealReady = initialRevealReady, safeTopInsetDp = safeTopInsetDp, theme = theme, strings = strings, slots = slots)
+    }
     }
     }
 }

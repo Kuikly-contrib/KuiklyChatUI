@@ -27,16 +27,29 @@ private val LIGHT_TABLE_BG = Color(0xFFFAFAFA)
 private val LIGHT_TABLE_HEADER = Color(0xFFF1F5F9)
 private val DEFAULT_SYNTAX = Color(0xFFADB5BF)
 
-internal val DEFAULT_CHAT_MARKDOWN_HIGHLIGHTER: MarkdownCodeHighlighter = DefaultMarkdownCodeHighlighter(
-    MarkdownCodeHighlightColors(
-        keyword = DEFAULT_SYNTAX,
-        string = DEFAULT_SYNTAX,
-        number = DEFAULT_SYNTAX,
-        comment = DEFAULT_SYNTAX,
-        annotation = DEFAULT_SYNTAX,
-        punctuation = DEFAULT_SYNTAX,
-    ),
+internal fun chatCodeHighlighter(isDarkSurface: Boolean): MarkdownCodeHighlighter = DefaultMarkdownCodeHighlighter(
+    if (isDarkSurface) {
+        MarkdownCodeHighlightColors(
+            keyword = Color(0xFFC792EA),
+            string = Color(0xFFC3E88D),
+            number = Color(0xFFF78C6C),
+            comment = Color(0xFF7F8C98),
+            annotation = Color(0xFFFFCB6B),
+            punctuation = Color(0xFF89DDFF),
+        )
+    } else {
+        MarkdownCodeHighlightColors(
+            keyword = Color(0xFF7C3AED),
+            string = Color(0xFF15803D),
+            number = Color(0xFFD97706),
+            comment = Color(0xFF64748B),
+            annotation = Color(0xFF0284C7),
+            punctuation = Color(0xFF475569),
+        )
+    },
 )
+
+internal val DEFAULT_CHAT_MARKDOWN_HIGHLIGHTER: MarkdownCodeHighlighter = chatCodeHighlighter(isDarkSurface = false)
 
 internal data class ChatMarkdownStyle(
     val colors: MarkdownColors,

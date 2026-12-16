@@ -22,7 +22,18 @@ public data class ChatState(
     val partialMessageIds: List<String> = emptyList(),
     val draftText: String = "",
     val draftAttachments: List<MessagePart.Attachment> = emptyList(),
-)
+    val typingUsers: List<ChatUser> = emptyList(),
+    val firstUnreadMessageId: String? = null,
+    val replyingTo: QuotedPreview? = null,
+    val editingMessage: ChatMessage? = null,
+    val isSelectionMode: Boolean = false,
+    val selectedMessageIds: Set<String> = emptySet(),
+    val uploadProgress: Map<String, Float> = emptyMap(),
+    val highlightedMessageId: String? = null,
+) {
+    val pinnedMessages: List<ChatMessage>
+        get() = messages.filter { it.isPinned && !it.isDeleted }
+}
 
 public enum class ChatConnectionState {
     CONNECTED,
@@ -55,6 +66,8 @@ public data class ChatError(
 
 public sealed interface ChatEffect {
     public data object ScrollToBottom : ChatEffect
+    public data class ScrollToMessage(val messageId: String, val highlight: Boolean = true) : ChatEffect
+    public data class ScrollToIndex(val index: Int) : ChatEffect
     public data class ShowError(val message: String) : ChatEffect
     public data class CopyToClipboard(val text: String) : ChatEffect
 }

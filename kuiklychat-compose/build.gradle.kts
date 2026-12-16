@@ -7,6 +7,14 @@ plugins {
 
 apply(from = rootProject.file("gradle/publish-maven.gradle"))
 
+// Keep hot-path chat models stable so Compose can skip recomposition when parameters are unchanged.
+// Reports/metrics are written to build/compose_compiler for recomposition audits.
+composeCompiler {
+    reportsDestination = layout.buildDirectory.dir("compose_compiler")
+    metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability.conf"))
+}
+
 kotlin {
     explicitApi()
     androidTarget {
@@ -33,7 +41,7 @@ kotlin {
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
-                implementation("com.tencent.kuiklybase:markdown:0.4.4")
+                implementation("com.tencent.kuiklybase:markdown:0.4.5")
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0-RC.2-KBA-003")

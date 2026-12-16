@@ -6,11 +6,11 @@ owner: @kuikly-chat-team
 
 # KuiklyChat API 使用指南
 
-本文给出宿主从添加依赖到渲染两套 Chat UI 的最小完整链路。参数级说明见 [chat-ui.md](chat-ui.md)，公开面基线见 [public-keep-set.md](public-keep-set.md)。
+本文给出宿主从添加依赖到渲染 Chat UI 的最小完整链路。当前唯一主维护 UI 为 Compose（`kuiklychat-compose`）；Kuikly DSL（`kuiklychat-compat`）已暂时冻结，仅保留用于兼容存量宿主。参数级说明见 [chat-ui.md](chat-ui.md)，公开面基线见 [public-keep-set.md](public-keep-set.md)。
 
 ## 1. 添加依赖
 
-标准平台使用 `1.2.7-2.1.21`，鸿蒙使用 `1.2.7-2.0.21-KBA-010`。仓库地址与模块选择见 [host-integration.md](host-integration.md)。
+标准平台使用 `1.2.9-2.1.21`，鸿蒙使用 `1.2.9-2.0.21-KBA-010`。仓库地址与模块选择见 [host-integration.md](host-integration.md)。
 
 ```kotlin
 repositories {
@@ -21,13 +21,13 @@ repositories {
 
 dependencies {
     // Compose UI；kuiklychat-core 会随它传递。
-    implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.7-2.1.21")
+    implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.9-2.1.21")
 
     // Kuikly DSL 会话页时改用或追加：
-    // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.7-2.1.21")
+    // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.9-2.1.21")
 
     // Preview / Mock 必须显式依赖：
-    // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.7-2.1.21")
+    // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.9-2.1.21")
 }
 
 // 只用一套 UI 时不要加下面的排除。
@@ -87,7 +87,9 @@ ChatScreen(
 
 `ChatScreenConfig.Default` 的 `composerBottomInsetDp` 为 `0f`；宿主自行处理系统底部安全区时才需要传入额外 inset。
 
-## 4. 渲染 Kuikly DSL 会话页
+## 4. 渲染 Kuikly DSL 会话页（已冻结 / 仅存量兼容）
+
+> `kuiklychat-compat` 处于暂时冻结状态，不再新增特性，新接入请使用第 3 节的 Compose UI（`ChatScreen`）。
 
 父容器必须有确定高度，例如 `flex(1f)`：
 

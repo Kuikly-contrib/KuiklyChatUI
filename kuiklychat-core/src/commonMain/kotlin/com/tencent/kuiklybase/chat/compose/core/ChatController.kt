@@ -43,7 +43,7 @@ public class ChatController(
     internal var pendingUserMessageId: String? = null
     internal val sendQueue = ArrayDeque<ChatMessage>()
     internal var lastUserPrompt: String? = null
-    internal var lastUserSubmission: List<MessagePart>? = null
+    internal var lastUserSubmission: ChatMessage? = null
     internal var historyEpoch = 0L
     internal var internalRequestActive = false
     private val externalStreamingMessageIds = mutableSetOf<String>()
@@ -107,6 +107,13 @@ public class ChatController(
     public fun sendMessage(
         rawText: String,
         attachments: List<MessagePart.Attachment> = emptyList(),
+    ): Boolean = sendMessage(rawText, attachments, replyTo = null)
+
+    /** Sends a message with an optional quoted snapshot, including across retries. */
+    public fun sendMessage(
+        rawText: String,
+        attachments: List<MessagePart.Attachment>,
+        replyTo: QuotedPreview?,
     ): Boolean {
         if (closed) return false
         val text = rawText.trim()
@@ -124,9 +131,11 @@ public class ChatController(
             status = MessageStatus.SENDING,
             createdAt = clock.nowMillis(),
             outgoing = true,
+            replyToId = replyTo?.id,
+            quotedPreview = replyTo,
         )
         lastUserPrompt = text
-        lastUserSubmission = parts
+        lastUserSubmission = message
         val isQueued = sender != null &&
             (state.isSending || state.connectionState == ChatConnectionState.DISCONNECTED)
         if (isQueued) sendQueue.addLast(message)
@@ -181,7 +190,7 @@ public class ChatController(
         sendQueue.removeFirst()
         _state.value = state.copy(queuedMessages = state.queuedMessages.filterNot { it.id == next.id })
         lastUserPrompt = next.text
-        lastUserSubmission = next.parts
+        lastUserSubmission = next
         pendingUserMessageId = next.id
         startRequest(next)
     }
@@ -222,21 +231,20 @@ public class ChatController(
         if (state.isSending) return
         val failed = state.messages.firstOrNull { it.id == messageId } ?: return
         if (failed.status != MessageStatus.FAILED && failed.status != MessageStatus.STREAMING_PARTIAL) return
-        val retryParts = resolveRetryParts(failed) ?: return
+        val submission = resolveRetrySubmission(failed) ?: return
+        val retryParts = submission.parts
+        fun matches(message: ChatMessage): Boolean =
+            message.author.id == currentUser.id && message.parts == retryParts && message.replyToId == submission.replyToId
         val retryText = retryParts.filterIsInstance<MessagePart.Text>().joinToString("") { it.value }
         val retryAttachments = retryParts.filterIsInstance<MessagePart.Attachment>()
         _state.value = state.copy(messages = state.messages.filterNot { it.id == messageId }, error = null)
-        sendQueue.removeAll { queued -> queued.author.id == currentUser.id && queued.parts == retryParts }
+        sendQueue.removeAll(::matches)
         _state.value = state.copy(
             messages = state.messages.filterNot { message ->
-                message.author.id == currentUser.id &&
-                    message.status == MessageStatus.SENDING &&
-                    message.parts == retryParts &&
+                matches(message) && message.status == MessageStatus.SENDING &&
                     message.id != messageId
             },
-            queuedMessages = state.queuedMessages.filterNot { queued ->
-                queued.author.id == currentUser.id && queued.parts == retryParts
-            },
+            queuedMessages = state.queuedMessages.filterNot(::matches),
         )
         if (failed.author.id != currentUser.id) {
             pendingUserMessageId?.let { userId ->
@@ -245,7 +253,7 @@ public class ChatController(
         }
         _state.value = state.copy(partialMessageIds = state.partialMessageIds - messageId)
         _state.value = state.copy(connectionState = ChatConnectionState.CONNECTED)
-        sendMessage(retryText, retryAttachments)
+        sendMessage(retryText, retryAttachments, submission.quotedPreview)
     }
     public fun deleteMessage(messageId: String) {
         if (state.messages.none { it.id == messageId }) return
@@ -346,10 +354,10 @@ public class ChatController(
     }
 
 
-    private fun resolveRetryParts(failed: ChatMessage): List<MessagePart>? {
-        if (failed.author.id == currentUser.id) return failed.parts
+    private fun resolveRetrySubmission(failed: ChatMessage): ChatMessage? {
+        if (failed.author.id == currentUser.id) return failed
         pendingUserMessageId
-            ?.let { userId -> state.messages.firstOrNull { it.id == userId }?.parts }
+            ?.let { userId -> state.messages.firstOrNull { it.id == userId } }
             ?.let { return it }
         return lastUserSubmission
     }

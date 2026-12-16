@@ -322,6 +322,8 @@ internal class ChatControllerSessionView : ComposeView<ChatControllerSessionAttr
         if (collectScope?.isActive != true) return
         when (effect) {
             ChatEffect.ScrollToBottom -> scrollSessionToLatest(clearUnread = false)
+            is ChatEffect.ScrollToMessage -> attr.messages.indexOfFirst { it.id == effect.messageId }.takeIf { it >= 0 }?.let(::scrollSessionToMessageIndex)
+            is ChatEffect.ScrollToIndex -> scrollSessionToMessageIndex(effect.index)
             is ChatEffect.ShowError -> attr.errorText = effect.message
             is ChatEffect.CopyToClipboard -> attr.onCopyToClipboard?.invoke(effect.text)
         }

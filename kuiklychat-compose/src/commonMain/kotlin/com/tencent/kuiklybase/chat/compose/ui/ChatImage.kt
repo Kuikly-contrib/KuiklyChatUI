@@ -38,6 +38,7 @@ internal fun ChatImage(
     imageContent: (@Composable (String, String?, Modifier) -> Unit)?,
     mediaRuntime: ChatMediaRuntime,
     errorContent: @Composable () -> Unit,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val source = mediaContext.source
     if (imageContent != null) {
@@ -105,6 +106,7 @@ internal fun ChatImage(
                     NativeChatImage(
                         source = state.displaySource,
                         contentDescription = contentDescription,
+                        contentScale = contentScale,
                         errorContent = errorContent,
                     )
                 } else {
@@ -154,11 +156,16 @@ internal suspend fun awaitTerminalMediaEvent(
 private fun NativeChatImage(
     source: String,
     contentDescription: String?,
+    contentScale: ContentScale,
     errorContent: @Composable () -> Unit,
 ) {
-    var failed by remember(source) { mutableStateOf(false) }
+    val resolvedSource = remember(source) {
+        val trimmed = source.trim()
+        if (trimmed.startsWith("assets/")) "assets://" + trimmed.removePrefix("assets/") else trimmed
+    }
+    var failed by remember(resolvedSource) { mutableStateOf(false) }
     val painter = rememberAsyncImagePainter(
-        model = source,
+        model = resolvedSource,
         onState = { state ->
             failed = state is AsyncImagePainter.State.Error
         },
@@ -169,7 +176,7 @@ private fun NativeChatImage(
         Image(
             painter = painter,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
         )
     }

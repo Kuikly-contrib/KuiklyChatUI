@@ -11,7 +11,7 @@ public fun isDisplayableImageSource(source: String): Boolean {
     if (trimmed.isEmpty()) return false
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return true
     if (trimmed.startsWith("file://") || trimmed.startsWith("content://")) return true
-    if (trimmed.startsWith("assets/")) return true
+    if (trimmed.startsWith("assets/") || trimmed.startsWith("assets://")) return true
     val dataUri = AttachmentUriCodec.parseDataUri(trimmed)
     return dataUri != null && dataUri.mimeType.startsWith("image/")
 }
@@ -51,4 +51,18 @@ internal fun isImageOnlyMessage(message: ChatMessage): Boolean {
     return message.parts.isNotEmpty() && message.parts.all { part ->
         part is MessagePart.Attachment && isImageMimeType(part.mimeType)
     }
+}
+
+/** True when an attachment placeholder has not yet received concrete metadata or URI. */
+internal fun isPendingAttachmentMetadata(part: MessagePart.Attachment): Boolean {
+    if (isImageMimeType(part.mimeType)) return false
+    val rawName = part.name.trim()
+    val hasEffectiveName = rawName.isNotBlank() && rawName != "附件" && !rawName.equals("attachment", ignoreCase = true)
+    val rawUri = part.uri.trim()
+    val hasConcreteUri = rawUri.isNotBlank() && !rawUri.startsWith("coflow-attachment:", ignoreCase = true)
+    return part.mimeType.isBlank() &&
+        !hasEffectiveName &&
+        part.previewUri.isBlank() &&
+        !hasConcreteUri &&
+        part.sizeBytes <= 0L
 }

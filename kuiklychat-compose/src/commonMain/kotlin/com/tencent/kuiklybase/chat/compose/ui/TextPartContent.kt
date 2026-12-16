@@ -12,6 +12,7 @@ import com.tencent.kuiklybase.chat.compose.core.ChatMessage
 import com.tencent.kuiklybase.chat.compose.core.ChatTextRenderConfig
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
+import com.tencent.kuiklybase.chat.compose.core.MessageStatus
 import com.tencent.kuiklybase.chat.compose.core.TextPartDisplayMode
 import com.tencent.kuiklybase.chat.compose.core.resolveTextPartDisplayMode
 import com.tencent.kuiklybase.chat.compose.markdown.ChatMarkdownView
@@ -36,6 +37,7 @@ internal fun TextPartContent(
             isMine = isMine,
             theme = theme,
             textRenderConfig = textRenderConfig,
+            slots = slots,
             callbacks = callbacks,
             modifier = modifier,
         )
@@ -49,6 +51,7 @@ private fun DefaultTextPartContent(
     isMine: Boolean,
     theme: ChatTheme,
     textRenderConfig: ChatTextRenderConfig,
+    slots: ChatSlots,
     callbacks: ChatCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -61,6 +64,11 @@ private fun DefaultTextPartContent(
         )
     when (displayMode) {
         TextPartDisplayMode.PLAIN -> {
+            val im = LocalChatIm.current
+            if (im != null) {
+                ChatImRichText(message, part.value, textColor, theme, im, callbacks, modifier)
+                return
+            }
             PlainTextPart(
                 text = part.value,
                 textColor = textColor,
@@ -77,8 +85,10 @@ private fun DefaultTextPartContent(
             )
         }
         TextPartDisplayMode.MARKDOWN -> {
-            if (hasBlockMarkdownSyntax(part.value)) {
+            val isStreaming = message.status == MessageStatus.STREAMING
+            if (isStreaming || hasBlockMarkdownSyntax(part.value)) {
                 val latestLinkHandler = rememberUpdatedState(callbacks.onLinkClick)
+                val latestCopyHandler = rememberUpdatedState(callbacks.onCopyToClipboard)
                 val latestMessage = rememberUpdatedState(message)
                 ChatMarkdownView(
                     content = part.value,
@@ -87,6 +97,12 @@ private fun DefaultTextPartContent(
                     onLinkClick = { url ->
                         latestLinkHandler.value?.invoke(latestMessage.value, url)
                     },
+                    isStreaming = isStreaming,
+                    messageId = message.id,
+                    onCopyCode = { code ->
+                        latestCopyHandler.value?.invoke(code)
+                    },
+                    customBlocks = slots.markdownCustomBlocks,
                     modifier = modifier,
                 )
             } else {

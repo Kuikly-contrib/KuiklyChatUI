@@ -31,8 +31,9 @@ internal fun FileAttachmentContent(
 ) {
     val bubbleColor = if (isMine) theme.outgoingBubbleColor else theme.incomingBubbleColor
     val textColor = if (isMine) theme.outgoingTextColor else theme.incomingTextColor
-    val fileName = attachment.name.ifEmpty { attachment.uri }
-    val sizeLabel = formatFileSize(attachment.sizeBytes)
+    val isPendingMeta = isPendingAttachmentMetadata(attachment)
+    val fileName = attachment.name.ifEmpty { if (isPendingMeta) "附件准备中…" else attachment.uri }
+    val sizeLabel = if (isPendingMeta) "" else formatFileSize(attachment.sizeBytes)
     Row(
         modifier = modifier
             .fillMaxWidth()

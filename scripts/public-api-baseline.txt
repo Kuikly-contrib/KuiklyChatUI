@@ -191,7 +191,9 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/cor
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatCrossCache.kt::public interface ChatMediaFetcher {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ModuleChatByteCache.kt::public class ModuleChatByteCache(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ModuleChatByteCache.kt::public fun createChatByteCache(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/markdown/ChatMarkdownView.kt::public data class ChatMarkdownCustomBlock(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/markdown/ChatMarkdownView.kt::public fun ChatMarkdownView(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/markdown/ChatMarkdownView.kt::public fun interface ChatMarkdownBlockRenderer {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun attachmentDisplaySource(attachment: MessagePart.Attachment): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun formatFileSize(bytes: Long): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/AttachmentFormat.kt::public fun isDisplayableImageSource(source: String): Boolean {
@@ -201,6 +203,11 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun groupedBubbleShape(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun messageRowTopPadding(groupStatus: MessageGroupStatus): Dp =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAgentComposer.kt::public fun ChatAgentComposer(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public const val CHAT_AI_CITATIONS_METADATA_KEY: String = "ai.citations"
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public const val CHAT_AI_FEEDBACK_METADATA_KEY: String = "ai.feedback"
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public data class ChatAiActions(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public data class ChatCitation(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public enum class ChatAiFeedback {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentCommandSheet.kt::public enum class ChatAttachmentCommandTile {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun ChatAttachmentFilmstrip(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun chatAttachmentDisplayName(
@@ -215,6 +222,20 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatComposerAttachmentGallery.kt::public fun ChatComposerAttachmentPreviewStrip(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatConversationSkeleton.kt::public fun ChatConversationSkeleton(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatConversationSkeleton.kt::public fun rememberChatShimmerProgress(): State<Float> {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatDefaultMessageBuilders.kt::public object ChatDefaultMessageBuilders {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public const val CHAT_IM_DELIVERED_METADATA_KEY: String = "im.delivered"
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public data class ChatImActions(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public data class ChatImAudioState(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public data class ChatImConfig(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public data class ChatImLinkPreview(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public data class ChatImMessageAction(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public enum class ChatMenuStyle {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public enum class ChatScreenPreset {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public fun chatImReceiptLabel(message: ChatMessage, currentUserId: String, strings: ChatImStrings): String? {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public fun extractChatImMentions(text: String, candidates: List<ChatUser>): List<ChatUser> =
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public interface ChatImAudioPlayer {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImModels.kt::public typealias ChatImStrings = com.tencent.kuiklybase.chat.compose.core.ChatImStrings
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatImScreen.kt::public fun ChatImScreen(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun Modifier.chatLiquidGlass(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatLiquidGlass.kt::public fun isChatLiquidGlassSupported(): Boolean = PlatformUtils.isLiquidGlassSupported()
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatListScroll.kt::public class ChatListScrollState(
@@ -233,6 +254,7 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun ChatMessageActionMenuOverlay(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun chatSelectionCopyCardBoundsPx(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageActionOverlay.kt::public fun placeChatMessageActionMenu(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageBuilders.kt::public data class ChatMessageBuilders(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageList.kt::public fun ChatMessageList(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatCopyMenuIcon(color: Color, modifier: Modifier = Modifier) {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatMessageSelectionCopyCard.kt::public fun ChatCopyToastPill(
@@ -251,6 +273,9 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatComposerActionMode {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatComposerStyle {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatSlots.kt::public enum class ChatMessageLayoutStyle {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatStructuredSlots.kt::public data class ChatComposerSlots(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatStructuredSlots.kt::public data class ChatListSlots(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatStructuredSlots.kt::public data class ChatMessageSlots(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserResolutionConfig.kt::public data class ChatUserResolutionConfig(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatUserState.kt::public fun rememberUserCache(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/MessageRenderer.kt::public class MessageRendererRegistry(
@@ -277,6 +302,28 @@ kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/C
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatController.kt::public class ChatController(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerConversation.kt::public fun ChatController.regenerateReply(messageId: String) {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerConversation.kt::public fun ChatController.showConversation(messages: List<ChatMessage>) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.cancelEditing(restoreDraft: String = "") {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.clearUploadProgress(key: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.editMessageText(messageId: String, text: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.enterSelectionMode(initialMessageId: String? = null) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.exitSelectionMode() {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.markReadBy(readerId: String, upToMessageId: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.recallMessage(messageId: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.regenerateMessage(assistantMessageId: String): Boolean {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.scrollToIndex(index: Int) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.scrollToMessage(messageId: String, highlight: Boolean = true) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.searchMessages(query: String): List<ChatMessage> {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.setFirstUnreadMessageId(messageId: String?) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.setHighlightedMessage(messageId: String?) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.setMessagePinned(messageId: String, pinned: Boolean) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.setReplyingTo(quote: QuotedPreview?) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.setTypingUsers(users: List<ChatUser>) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.startEditing(message: ChatMessage) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.toggleMessageSelection(messageId: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.toggleReaction(messageId: String, emoji: String) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.updateUploadProgress(key: String, progress: Float) {
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun ChatController.uploadProgressFlow(key: String): Flow<Float?> =
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatControllerIm.kt::public fun List<ChatMessage>.firstUnreadMessageId(lastReadMessageId: String?, currentUserId: String): String? {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatConversationDirectory.kt::public class ChatConversationDirectory(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatConversationDirectory.kt::public class MemoryChatConversationStore : ChatConversationStore {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatConversationDirectory.kt::public data class ChatConversationSummary(
@@ -296,11 +343,13 @@ kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/C
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public data class ChatUser(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public data class QuotedPreview(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public data class ReactionItem(
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public enum class ChatMessageVariant {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public enum class MessageGroupStatus {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public enum class MessageStatus {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public enum class TextFormat {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public fun ChatMessage.countsAsUnread(): Boolean = !containsSystemNotice
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public fun ChatMessage.groupStatus(
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public fun ChatMessage.messageVariant(): ChatMessageVariant {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public sealed interface MessagePart {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public val ChatMessage.containsSystemNotice: Boolean
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatMessage.kt::public val ChatMessage.systemNoticeOrNull: MessagePart.SystemNotice?
@@ -320,6 +369,7 @@ kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/C
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTextRenderConfig.kt::public enum class StreamingMarkdownMode {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTextRenderConfig.kt::public enum class TextPartDisplayMode {
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTextRenderConfig.kt::public fun resolveTextPartDisplayMode(
+kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTheme.kt::public data class ChatImStrings(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTheme.kt::public data class ChatStrings(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatTheme.kt::public data class ChatTheme(
 kuiklychat-core/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/core/ChatUserResolver.kt::public fun interface ChatUserResolver {

@@ -39,6 +39,52 @@ public data class ChatTheme(
     }
 }
 
+public data class ChatImStrings(
+    val reply: String = "回复",
+    val cancelReply: String = "取消引用",
+    val attachment: String = "附件",
+    val read: String = "已读",
+    val readCount: (Int) -> String = { "${it} 人已读" },
+    val delivered: String = "已送达",
+    val edited: String = "已编辑",
+    val pinned: String = "已置顶",
+    val deleted: String = "消息已撤回",
+    val actions: String = "消息操作",
+    val reaction: (String) -> String = { "回应 ${it}" },
+    val typing: (List<String>) -> String = { names ->
+        if (names.size == 1) "${names.first()} 正在输入" else "${names.size} 人正在输入"
+    },
+    val copy: String = "复制",
+    val edit: String = "编辑",
+    val editing: String = "编辑消息",
+    val cancelEdit: String = "取消编辑",
+    val pin: String = "置顶",
+    val unpin: String = "取消置顶",
+    val recall: String = "撤回",
+    val recallConfirm: String = "撤回后，所有人都将看不到这条消息。",
+    val forward: String = "转发",
+    val delete: String = "删除",
+    val cancel: String = "取消",
+    val newMessages: String = "以下为新消息",
+    val voice: String = "语音",
+    val video: String = "视频",
+    val play: String = "播放",
+    val pause: String = "暂停",
+    val multiSelect: String = "多选",
+    val selectedCount: (Int) -> String = { "已选 ${it} 条" },
+    val unreadJump: (Int) -> String = { "${it} 条新消息" },
+    val pinnedBannerCount: (Int) -> String = { "置顶消息 (${it})" },
+    val location: String = "位置",
+    val save: String = "保存",
+    val holdToTalk: String = "按住说话",
+    val releaseToSend: String = "松开发送",
+    val mentionAll: String = "所有人",
+    val markRead: String = "标为已读",
+    val markUnread: String = "标为未读",
+    val mute: String = "免打扰",
+    val unmute: String = "取消免打扰",
+)
+
 public data class ChatStrings(
     val inputPlaceholder: String = "输入消息",
     val send: String = "发送",
@@ -66,6 +112,7 @@ public data class ChatStrings(
     val attachmentSheetTitle: String = "添加附件",
     val today: String = "今天",
     val yesterday: String = "昨天",
+    val im: ChatImStrings = ChatImStrings(),
 ) {
     public companion object {
         public val Default: ChatStrings = ChatStrings()

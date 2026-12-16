@@ -31,30 +31,21 @@ internal fun AttachmentContent(
         onTap = onClick,
         enableLongPress = true,
     )
+    val clickHandler = onClick ?: {}
+    val builders = slots.message.builders
+    val typedBuilder = when (attachmentBuilderKind(attachment.mimeType)) {
+        ChatAttachmentBuilderKind.IMAGE -> builders.imageMessageBuilder
+        ChatAttachmentBuilderKind.VIDEO -> builders.videoMessageBuilder
+        ChatAttachmentBuilderKind.AUDIO -> builders.audioMessageBuilder
+        ChatAttachmentBuilderKind.FILE -> builders.fileMessageBuilder
+    }
+    if (typedBuilder != null) {
+        typedBuilder.invoke(message, attachment, isMine, gestureModifier, clickHandler)
+        return
+    }
     if (slots.attachmentContent != null) {
-        val clickHandler = onClick ?: {}
         slots.attachmentContent.invoke(message, attachment, isMine, gestureModifier, clickHandler)
         return
     }
-    if (isImageMimeType(attachment.mimeType)) {
-        ImageAttachmentContent(
-            message = message,
-            attachment = attachment,
-            isMine = isMine,
-            theme = theme,
-            strings = strings,
-            slots = slots,
-            mediaRuntime = mediaRuntime,
-            imageOnly = imageOnly,
-            isFirstAttachment = isFirstAttachment,
-            modifier = gestureModifier,
-        )
-    } else {
-        FileAttachmentContent(
-            attachment = attachment,
-            isMine = isMine,
-            theme = theme,
-            modifier = gestureModifier,
-        )
-    }
+    // Flyer-style core dispatch: uninjected media/file builders render empty.
 }

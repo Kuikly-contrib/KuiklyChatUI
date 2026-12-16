@@ -17,7 +17,7 @@ public fun ChatController.regenerateReply(messageId: String) {
     if (target.author.id == currentUser.id) return
     if (target.status == MessageStatus.STREAMING || target.status == MessageStatus.SENDING) return
     val prompt = state.messages.take(index).lastOrNull { it.author.id == currentUser.id } ?: return
-    lastUserSubmission = prompt.parts
+    lastUserSubmission = prompt
     lastUserPrompt = prompt.text
     pendingUserMessageId = prompt.id
     _state.value = state.copy(

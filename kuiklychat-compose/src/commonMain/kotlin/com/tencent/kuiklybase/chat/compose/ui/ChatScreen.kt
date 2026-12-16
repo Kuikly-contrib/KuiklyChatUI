@@ -1,14 +1,17 @@
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.foundation.ExperimentalFoundationApi
 import com.tencent.kuikly.compose.foundation.background
+import com.tencent.kuikly.compose.foundation.gestures.scrollBy
 import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
@@ -17,6 +20,7 @@ import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
@@ -42,15 +46,17 @@ public fun ChatScreen(
     conversationKey: String = "",
     isLoadingInitial: Boolean = false,
     loadingEarlier: Boolean = false,
+    preset: ChatScreenPreset = config.preset,
+    im: ChatImConfig? = null,
 ) {
-    ChatScreenContent(
+    ChatScreenRoot(
         controller = controller,
         userResolution = null,
         modifier = modifier,
         theme = theme,
         strings = strings,
         config = config,
-        slots = slots,
+        slots = slots.resolved(),
         callbacks = callbacks,
         mediaConfig = mediaConfig,
         textRenderConfig = textRenderConfig,
@@ -59,6 +65,8 @@ public fun ChatScreen(
         conversationKey = conversationKey,
         isLoadingInitial = isLoadingInitial,
         loadingEarlier = loadingEarlier,
+        preset = preset,
+        im = im,
     )
 }
 
@@ -81,11 +89,77 @@ public fun ChatScreen(
     conversationKey: String = "",
     isLoadingInitial: Boolean = false,
     loadingEarlier: Boolean = false,
+    preset: ChatScreenPreset = config.preset,
+    im: ChatImConfig? = null,
 ) {
     require(userResolution.cacheNamespace.isNotBlank()) {
         "ChatUserResolutionConfig.cacheNamespace must not be blank"
     }
-    ChatScreenContent(
+    ChatScreenRoot(
+        controller = controller,
+        userResolution = userResolution,
+        modifier = modifier,
+        theme = theme,
+        strings = strings,
+        config = config,
+        slots = slots.resolved(),
+        callbacks = callbacks,
+        mediaConfig = mediaConfig,
+        textRenderConfig = textRenderConfig,
+        rendererRegistry = rendererRegistry,
+        listState = listState,
+        conversationKey = conversationKey,
+        isLoadingInitial = isLoadingInitial,
+        loadingEarlier = loadingEarlier,
+        preset = preset,
+        im = im,
+    )
+}
+
+@Composable
+private fun ChatScreenRoot(
+    controller: ChatController,
+    userResolution: ChatUserResolutionConfig?,
+    modifier: Modifier,
+    theme: ChatTheme,
+    strings: ChatStrings,
+    config: ChatScreenConfig,
+    slots: ChatSlots,
+    callbacks: ChatCallbacks,
+    mediaConfig: ChatMediaConfig,
+    textRenderConfig: ChatTextRenderConfig,
+    rendererRegistry: MessageRendererRegistry,
+    listState: LazyListState,
+    conversationKey: String,
+    isLoadingInitial: Boolean,
+    loadingEarlier: Boolean,
+    preset: ChatScreenPreset,
+    im: ChatImConfig?,
+) {
+    val imEnabled = preset == ChatScreenPreset.IM || im != null || callbacks.imActions != null
+    if (!imEnabled) {
+        ChatScreenContent(
+            controller = controller,
+            userResolution = userResolution,
+            modifier = modifier,
+            theme = theme,
+            strings = strings,
+            config = config,
+            slots = slots,
+            callbacks = callbacks,
+            mediaConfig = mediaConfig,
+            textRenderConfig = textRenderConfig,
+            rendererRegistry = rendererRegistry,
+            listState = listState,
+            conversationKey = conversationKey,
+            isLoadingInitial = isLoadingInitial,
+            loadingEarlier = loadingEarlier,
+        )
+        return
+    }
+    val resolvedIm = im ?: ChatImConfig(actions = callbacks.imActions ?: ChatImActions())
+    val mergedIm = if (callbacks.imActions != null && im == null) resolvedIm else resolvedIm
+    ChatImHost(
         controller = controller,
         userResolution = userResolution,
         modifier = modifier,
@@ -101,7 +175,26 @@ public fun ChatScreen(
         conversationKey = conversationKey,
         isLoadingInitial = isLoadingInitial,
         loadingEarlier = loadingEarlier,
-    )
+        imConfig = mergedIm,
+    ) { effectiveConfig, effectiveSlots, effectiveCallbacks ->
+        ChatScreenContent(
+            controller = controller,
+            userResolution = userResolution,
+            modifier = Modifier.fillMaxSize(),
+            theme = theme,
+            strings = strings,
+            config = effectiveConfig,
+            slots = effectiveSlots,
+            callbacks = effectiveCallbacks,
+            mediaConfig = mediaConfig,
+            textRenderConfig = textRenderConfig,
+            rendererRegistry = rendererRegistry,
+            listState = listState,
+            conversationKey = conversationKey,
+            isLoadingInitial = isLoadingInitial,
+            loadingEarlier = loadingEarlier,
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -136,6 +229,49 @@ private fun ChatScreenContent(
     val resolverAvailable = userResolution?.resolver != null
     val mediaRuntime = rememberChatMediaRuntime(mediaConfig)
     var keyboardHeight by remember { mutableStateOf(0f) }
+    var previousKeyboardHeight by remember { mutableStateOf(0f) }
+    var wasNearBottomBeforeKeyboard by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val updateKeyboardHeight: (Float) -> Unit = { nextHeight ->
+        val clamped = nextHeight.coerceAtLeast(0f)
+        if (clamped > keyboardHeight && keyboardHeight <= 0.5f) {
+            wasNearBottomBeforeKeyboard = scrollState.isNearBottom(thresholdPx = 120)
+        }
+        keyboardHeight = clamped
+    }
+    LaunchedEffect(keyboardHeight) {
+        val deltaDp = keyboardHeight - previousKeyboardHeight
+        val hadNearBottom = wasNearBottomBeforeKeyboard
+        previousKeyboardHeight = keyboardHeight
+        if (deltaDp > 0.5f) {
+            withFrameNanos { }
+            if (hadNearBottom) {
+                scrollLazyListToTrueBottom(scrollState.listState)
+            } else {
+                val deltaPx = with(density) { deltaDp.dp.toPx() }
+                if (deltaPx > 0f) {
+                    scrollState.listState.scrollBy(deltaPx)
+                }
+            }
+        }
+        if (keyboardHeight <= 0.5f) {
+            wasNearBottomBeforeKeyboard = false
+        }
+    }
+    var imageViewerRequest by remember(controller, conversationKey) {
+        mutableStateOf<ChatImViewerRequest?>(null)
+    }
+    val effectiveCallbacks = if (config.enableBuiltInImageViewer && callbacks.onAttachmentClick == null) {
+        callbacks.copy(
+            onAttachmentClick = { message, attachment ->
+                if (isImageMimeType(attachment.mimeType)) {
+                    imageViewerRequest = imageViewerRequest(controller.state.messages, message, attachment)
+                }
+            },
+        )
+    } else {
+        callbacks
+    }
     val dismissKeyboard = rememberDismissChatKeyboard(
         onKeyboardHeightReset = { keyboardHeight = 0f },
     )
@@ -158,7 +294,7 @@ private fun ChatScreenContent(
                 theme = theme,
                 strings = strings,
                 slots = slots,
-                callbacks = callbacks
+                callbacks = effectiveCallbacks
             )
             Box(modifier = Modifier.weight(1f)) {
                 ChatMessageList(
@@ -168,7 +304,7 @@ private fun ChatScreenContent(
                     strings = strings,
                     config = config,
                     slots = slots,
-                    callbacks = callbacks,
+                    callbacks = effectiveCallbacks,
                     textRenderConfig = textRenderConfig,
                     mediaRuntime = mediaRuntime,
                     rendererRegistry = rendererRegistry,
@@ -190,7 +326,7 @@ private fun ChatScreenContent(
             }
             when {
                 slots.composerContent != null -> {
-                    slots.composerContent.invoke { keyboardHeight = it }
+                    slots.composerContent.invoke(updateKeyboardHeight)
                 }
                 config.composerStyle == ChatComposerStyle.AGENT_CARD -> {
                     ChatAgentComposer(
@@ -199,9 +335,9 @@ private fun ChatScreenContent(
                         strings = strings,
                         config = config,
                         slots = slots,
-                        callbacks = callbacks,
+                        callbacks = effectiveCallbacks,
                         keyboardVisible = keyboardHeight > 0.5f,
-                        onKeyboardHeightChange = { keyboardHeight = it },
+                        onKeyboardHeightChange = updateKeyboardHeight,
                     )
                 }
                 config.composerStyle == ChatComposerStyle.FLOATING_CAPSULE -> {
@@ -211,9 +347,9 @@ private fun ChatScreenContent(
                         strings = strings,
                         config = config,
                         slots = slots,
-                        callbacks = callbacks,
+                        callbacks = effectiveCallbacks,
                         keyboardVisible = keyboardHeight > 0.5f,
-                        onKeyboardHeightChange = { keyboardHeight = it },
+                        onKeyboardHeightChange = updateKeyboardHeight,
                     )
                 }
                 else -> {
@@ -223,8 +359,8 @@ private fun ChatScreenContent(
                         strings = strings,
                         config = config,
                         slots = slots,
-                        callbacks = callbacks,
-                        onKeyboardHeightChange = { keyboardHeight = it },
+                        callbacks = effectiveCallbacks,
+                        onKeyboardHeightChange = updateKeyboardHeight,
                     )
                 }
             }
@@ -233,6 +369,19 @@ private fun ChatScreenContent(
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 slots.topOverlayContent.invoke()
             }
+        }
+        imageViewerRequest?.let { request ->
+            ChatImImageViewer(
+                request = request,
+                theme = theme,
+                strings = strings.im,
+                mediaConfig = mediaConfig,
+                imageContent = slots.imageContent,
+                topInsetDp = config.topContentPaddingDp,
+                onSave = effectiveCallbacks.onSaveImage,
+                onForward = effectiveCallbacks.onForwardImage,
+                onClose = { imageViewerRequest = null },
+            )
         }
     }
 }

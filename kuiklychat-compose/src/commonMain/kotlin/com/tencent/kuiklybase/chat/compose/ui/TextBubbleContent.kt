@@ -35,6 +35,8 @@ internal fun TextBubbleContent(
     mediaRuntime: ChatMediaRuntime,
     modifier: Modifier = Modifier
 ) {
+    if (message.parts.none { hasRenderablePart(it, slots) }) return
+    val builders = slots.message.builders
     val bubbleColor = if (isMine) theme.outgoingBubbleColor else theme.incomingBubbleColor
     val textColor = if (isMine) theme.outgoingTextColor else theme.incomingTextColor
     val shape = groupedBubbleShape(
@@ -55,7 +57,8 @@ internal fun TextBubbleContent(
             append(it)
         }
     }
-    val isAgentBubbleFree = config.messageLayoutStyle == ChatMessageLayoutStyle.AGENT_ASSISTANT && !isMine
+    val isEmojiOnly = LocalChatIm.current != null && message.parts.size == 1 && isEmojiOnlyText(message.text)
+    val isAgentBubbleFree = (config.messageLayoutStyle == ChatMessageLayoutStyle.AGENT_ASSISTANT && !isMine) || isEmojiOnly
     val imageOnly = isImageOnlyMessage(message)
     val hasAttachments = message.parts.any { it is MessagePart.Attachment }
     val messageTap = if (!hasAttachments) {
@@ -93,6 +96,32 @@ internal fun TextBubbleContent(
         )
 
     Column(modifier = bubbleModifier.wrapContentWidth()) {
+        if (imageOnly && message.parts.size > 1) {
+            val imageParts = message.parts.filterIsInstance<MessagePart.Attachment>()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                imageParts.chunked(2).forEachIndexed { rowIdx, rowParts ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rowParts.forEachIndexed { colIdx, part ->
+                            val onClick = callbacks.onAttachmentClick?.let { handler ->
+                                { handler(message, part) }
+                            }
+                            val tileModifier = Modifier.chatMessageGestures(
+                                message = message,
+                                callbacks = callbacks,
+                                onTap = onClick,
+                                enableLongPress = true,
+                            )
+                            val imageBuilder = builders.imageMessageBuilder
+                            if (imageBuilder != null) {
+                                imageBuilder.invoke(message, part, isMine, tileModifier, onClick ?: {})
+                            } else if (slots.attachmentContent != null) {
+                                slots.attachmentContent.invoke(message, part, isMine, tileModifier, onClick ?: {})
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         message.parts.forEachIndexed { index, part ->
             when (part) {
                 is MessagePart.Text -> {
@@ -115,6 +144,24 @@ internal fun TextBubbleContent(
                                 onSelectionReady = { handle -> selectionState.onSelectionReady(message.id, handle) },
                                 onSelectionCancel = selectionState.onSelectionCancel,
                             ) {
+                                if (builders.textMessageBuilder != null) {
+                                    builders.textMessageBuilder.invoke(message, part, isMine, Modifier)
+                                } else {
+                                    TextPartContent(
+                                        message = message,
+                                        part = part,
+                                        isMine = isMine,
+                                        theme = theme,
+                                        textRenderConfig = textRenderConfig,
+                                        slots = slots,
+                                        callbacks = callbacks,
+                                    )
+                                }
+                            }
+                        } else {
+                            if (builders.textMessageBuilder != null) {
+                                builders.textMessageBuilder.invoke(message, part, isMine, Modifier)
+                            } else {
                                 TextPartContent(
                                     message = message,
                                     part = part,
@@ -125,17 +172,22 @@ internal fun TextBubbleContent(
                                     callbacks = callbacks,
                                 )
                             }
-                        } else {
-                            TextPartContent(
-                                message = message,
-                                part = part,
-                                isMine = isMine,
-                                theme = theme,
-                                textRenderConfig = textRenderConfig,
-                                slots = slots,
-                                callbacks = callbacks,
-                            )
                         }
+                    }
+                }
+                is MessagePart.TextStream -> {
+                    if (builders.textStreamMessageBuilder != null) {
+                        builders.textStreamMessageBuilder.invoke(message, part, isMine, Modifier)
+                    } else {
+                        TextPartContent(
+                            message = message,
+                            part = MessagePart.Text(value = part.value, format = part.format),
+                            isMine = isMine,
+                            theme = theme,
+                            textRenderConfig = textRenderConfig,
+                            slots = slots,
+                            callbacks = callbacks,
+                        )
                     }
                 }
                 is MessagePart.Attachment -> {
@@ -159,11 +211,30 @@ internal fun TextBubbleContent(
                         isFirstAttachment = attachmentIndex == 1,
                     )
                 }
-                is MessagePart.Custom -> Text(
-                    text = part.payload["text"].orEmpty().ifEmpty { part.type },
-                    color = Color(textColor),
-                    fontSize = theme.fontSize.sp
-                )
+                is MessagePart.Location -> {
+                    val imCtx = LocalChatIm.current
+                    val onLocClick = imCtx?.onLocationClick?.let { handler -> { handler(message, part) } }
+                        ?: callbacks.onMessageClick?.let { handler -> { handler(message) } }
+                    val locBuilder = builders.locationMessageBuilder
+                    if (locBuilder != null) {
+                        locBuilder.invoke(message, part, isMine, Modifier, onLocClick ?: {})
+                    } else if (slots.message.locationContent != null) {
+                        slots.message.locationContent.invoke(message, part, isMine, Modifier)
+                    }
+                }
+                is MessagePart.Custom -> {
+                    val customBuilder = builders.customMessageBuilder
+                    val unsupportedBuilder = builders.unsupportedMessageBuilder
+                    when {
+                        customBuilder != null -> customBuilder.invoke(message, part, isMine, Modifier)
+                        unsupportedBuilder != null -> unsupportedBuilder.invoke(message, isMine)
+                        else -> Text(
+                            text = "暂不支持该消息类型，请更新版本",
+                            color = Color(textColor),
+                            fontSize = theme.fontSize.sp,
+                        )
+                    }
+                }
                 is MessagePart.AgentCardContent -> Text(
                     text = "[${part.card::class.simpleName ?: "AgentCard"}]",
                     color = Color(textColor),
@@ -174,7 +245,20 @@ internal fun TextBubbleContent(
                     color = Color(textColor),
                     fontSize = theme.fontSize.sp
                 )
+                is MessagePart.Unsupported -> {
+                    val unsupportedBuilder = builders.unsupportedMessageBuilder
+                    if (unsupportedBuilder != null) {
+                        unsupportedBuilder.invoke(message, isMine)
+                    } else {
+                        Text(
+                            text = "暂不支持该消息类型，请更新版本",
+                            color = Color(textColor),
+                            fontSize = theme.fontSize.sp,
+                        )
+                    }
+                }
             }
+        }
         }
         if (showInsideTime) {
             Row(
