@@ -5,10 +5,10 @@
 > 当前版本：**`1.2.9`**（标准平台 `1.2.9-2.1.21` · 鸿蒙 `1.2.9-2.0.21-KBA-010`）。详细接入示例见 [`docs/api/usage.md`](docs/api/usage.md)，完整 API 参考见 [`docs/api/chat-ui.md`](docs/api/chat-ui.md)。
 
 <div align="center">
-  <img src="assets/chat.png" alt="聊天界面" width="200">
-  <img src="assets/ai_chat.png" alt="AI 流式对话" width="200">
-  <img src="assets/chat-agent-card.jpg" alt="Agent 卡片" width="200">
-  <img src="assets/a2ui.png" alt="A2UI 卡片" width="200">
+  <img src="assets/ios-chat.webp" alt="iOS 聊天界面" width="200">
+  <img src="assets/android-chat.webp" alt="Android 聊天界面" width="200">
+  <img src="assets/agent-event-card.webp" alt="Agent 事件卡片" width="200">
+  <img src="assets/harmony-chat.webp" alt="HarmonyOS 聊天界面" width="200">
 </div>
 
 ---

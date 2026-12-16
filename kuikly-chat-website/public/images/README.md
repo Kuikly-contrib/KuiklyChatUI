@@ -18,4 +18,3 @@
 
 - `agent-event-card.webp`：Agent 事件卡片，呈现思考、工具调用和审批事件。
 - `markdown.png`：Markdown 消息界面。
-- `ios-chat.png`：早期 iOS 聊天页截图，保留作历史参考。
