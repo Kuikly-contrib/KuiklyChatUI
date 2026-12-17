@@ -234,7 +234,7 @@ function App() {
         <div className="agent-capabilities">{agentCards.map(card => <div key={card.title}><Icon name={card.icon} size={22}/><h3>{card.title}</h3><p>{card.text}</p></div>)}</div>
         <div className="agent-showcase">
           <div className="agent-event-copy"><span className="agent-label"><Icon name="layers" size={17}/> Agent 事件卡片</span><h3>把每一次事件，变成清晰的界面</h3><p>思考过程、工具调用、任务计划、文件变更与交互审批，都以结构化卡片呈现。状态随事件实时更新，用户始终知道 Agent 正在做什么、接下来需要做什么。</p><div className="event-types"><span>思考与计划</span><span>工具与命令</span><span>文件变更</span><span>交互审批</span></div></div>
-          <div className="agent-shot"><img src="/images/agent-event-card.webp" alt="Agent 事件卡片实际界面" loading="lazy"/><span>实际界面 · Android</span></div>
+          <div className="agent-shot"><img src="/images/agent-event-card.webp" alt="Agent 事件卡片实际界面" loading="lazy"/><span>实际界面 · iOS</span></div>
         </div>
       </section>
       <section className="core-section" id="core">
