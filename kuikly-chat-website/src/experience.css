@@ -1,0 +1,87 @@
+.experience, .quickstart { padding-block: clamp(58px, 7vw, 98px); border-top: 1px solid var(--line); }
+.experience-grid, .quickstart-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 34px; }
+.experience-grid { --scene-gap: 24px; position: relative; gap: var(--scene-gap); }
+.experience-case { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: clamp(22px, 3vw, 34px); display: flex; flex-direction: column; transition: background-color 200ms ease, border-color 200ms ease; }
+.experience-case[data-selected="true"] { background: #f1f5ff; border-color: #c2d2f7; }
+.experience-indicator { position: absolute; top: 0; left: 0; width: calc((100% - var(--scene-gap)) / 2); height: 3px; opacity: 0; pointer-events: none; transition: translate 260ms cubic-bezier(.2,.75,.3,1), opacity 180ms ease; }
+.experience-indicator::before { content: ''; display: block; width: 42px; height: 100%; margin-left: clamp(22px, 3vw, 34px); border-radius: 0 0 3px 3px; background: var(--blue-deep); }
+.experience-grid[data-active] .experience-indicator { opacity: 1; }
+.experience-grid[data-active="im"] .experience-indicator { translate: calc(100% + var(--scene-gap)) 0; }
+.experience-case h3, .quickstart-steps h3 { font-size: clamp(18px, 2.2vw, 23px); line-height: 1.4; margin-bottom: 12px; }
+.experience-case h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 13px; }
+.experience-case h3 code { color: #546987; font-size: 12px; font-weight: 500; }
+.experience-case p, .preview-header p, .preview-footer, .quickstart-steps p, .ownership dd, .customize-note, .ticket-caption { color: var(--muted); font-size: 14px; line-height: 1.75; }
+.experience-case p { margin-bottom: 22px; }
+.experience-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
+.experience-actions .experience-select { min-height: 42px; background: #eef3fb; border: 1px solid #dbe5f6; color: #244981; transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease; }
+.experience-actions .experience-select:hover { background: #e2ebfa; border-color: #b5caf0; }
+.experience-actions .experience-select[aria-pressed="true"] { background: var(--blue-deep); border-color: var(--blue-deep); color: #fff; }
+.experience-actions .text-link { padding-block: 11px; }
+.experience-preview { margin-top: 24px; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 16px; }
+.preview-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px clamp(16px, 3vw, 30px); border-bottom: 1px solid var(--line); }
+.preview-header h3, .preview-header p { margin-bottom: 0; }
+.preview-stage { position: relative; width: min(100%, 800px); height: min(650px, 75vh); min-height: 420px; margin-inline: auto; background: #f5f7fc; }
+.preview-scene { position: absolute; inset: 0; visibility: hidden; opacity: 0; transition: opacity 200ms ease, visibility 0s 200ms; }
+.preview-scene[data-visible="true"] { z-index: 1; visibility: visible; opacity: 1; transition-delay: 0s; }
+.preview-scene iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.preview-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px clamp(16px, 3vw, 30px); border-top: 1px solid var(--line); }
+
+.quickstart-steps { padding: 0; list-style: none; counter-reset: step; }
+.quickstart-steps > li { min-width: 0; counter-increment: step; }
+.quickstart-steps h3::before { content: counter(step, decimal-leading-zero); margin-right: 10px; color: var(--blue-deep); font: 600 13px ui-monospace, monospace; }
+.quickstart-steps p { margin: 14px 0 0; }
+.sample-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 12px; }
+.sample-options button { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 9px 14px; font-size: 13px; color: #45536a; }
+.sample-options button[aria-pressed="true"] { background: #e9f0ff; border-color: #a5bdf5; color: #204db9; font-weight: 650; }
+.sample { min-width: 0; border-radius: 10px; background: #162134; color: #dce7fb; }
+.sample-header { display: flex; min-height: 46px; align-items: center; gap: 10px; padding: 6px 14px; border-bottom: 1px solid #38465c; font-size: 12px; }
+.sample-header > span:first-child { flex-shrink: 0; font-family: ui-monospace, monospace; }
+.sample-status { color: #abdec6; text-align: right; margin-left: auto; }
+.sample-header button { color: #eef3ff; background: #2a3851; border: 1px solid #4c5d78; border-radius: 5px; font-size: 12px; padding: 6px 11px; white-space: nowrap; }
+.sample-header button:hover { background: #384b6b; }
+.sample-imports { display: block; color: #a8c4ff; background: transparent; border: 0; margin: 10px 16px 0; padding: 4px 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.sample pre { max-height: 385px; margin: 0; padding: 16px; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; }
+.sample pre:focus-visible { outline: 2px solid #9ab7ff; outline-offset: -3px; }
+.ownership { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 30px 0 0; gap: 24px; }
+.ownership > div { border-top: 1px solid var(--line); padding-top: 16px; }
+.ownership dt { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.ownership dd { margin: 0; }
+.quickstart-steps p a, .ownership a, .customize-note a { color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px; margin-left: .35em; }
+
+.ticket-workbench { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: start; gap: clamp(24px, 5vw, 58px); margin-top: 32px; }
+.ticket-example { margin: 0; background: #fff; border: 1px solid #dce5f3; border-radius: 10px; }
+.ticket-example figcaption { font-size: 13px; font-weight: 700; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.ticket-messages { display: flex; flex-direction: column; gap: 11px; background: #f5f7fb; padding: clamp(16px, 3vw, 32px); font-size: 14px; }
+.ticket-messages > p { border-radius: 10px; padding: 10px 13px; margin: 0; }
+.ticket-outgoing { background: #e4edff; color: #1e479c; align-self: end; }
+.ticket-incoming { background: #fff; align-self: start; }
+.ticket-card { display: flex; flex-direction: column; gap: 5px; background: #eaf1ff; border-radius: 12px; padding: 12px; width: min(100%, 220px); }
+.ticket-card span { color: #2254d8; }
+.ticket-caption { margin: 0; padding: 13px 18px; }
+.customize-note { margin: 21px 0 0; }
+
+
+button.capture-image { display: block; width: 100%; position: relative; cursor: zoom-in; }
+.capture-image > span { position: absolute; right: 10px; bottom: 10px; background: #162134; color: white; padding: 5px 8px; border-radius: 4px; font-size: 11px; }
+.screenshot-dialog { max-width: min(550px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: 12px; padding: 0; color: var(--ink); }
+.screenshot-dialog::backdrop { background: #111a2ab8; }
+.screenshot-dialog > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 16px; }
+.screenshot-dialog button { background: #edf2fa; border: 0; border-radius: 5px; padding: 8px 12px; }
+.screenshot-dialog img { height: auto; max-height: calc(100dvh - 85px); object-fit: contain; margin-inline: auto; }
+
+@media (max-width: 800px) {
+  .experience-grid, .quickstart-steps, .ownership, .ticket-workbench { grid-template-columns: minmax(0, 1fr); }
+  .experience-grid { --scene-gap: 12px; grid-auto-rows: 1fr; }
+  .experience-indicator { width: 100%; height: calc((100% - var(--scene-gap)) / 2); }
+  .experience-indicator::before { height: 3px; }
+  .experience-grid[data-active="im"] .experience-indicator { translate: 0 calc(100% + var(--scene-gap)); }
+}
+
+@media (max-width: 480px) {
+  .preview-stage { min-height: 390px; }
+  .sample pre { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .experience-case, .experience-indicator, .experience-actions .experience-select, .preview-scene { transition: none; }
+}

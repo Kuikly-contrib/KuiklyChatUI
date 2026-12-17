@@ -23,8 +23,10 @@ const mimeTypes = {
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".map": "application/json; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
@@ -46,14 +48,14 @@ function respond(res, status, body) {
   res.end(body);
 }
 
-function sendFile(res, filePath, method) {
+function sendFile(res, filePath, method, isDemo) {
   fs.stat(filePath, (error, stats) => {
     if (error || !stats.isFile()) {
       respond(res, 404, "Not found");
       return;
     }
     res.writeHead(200, {
-      "Cache-Control": path.basename(filePath) === "index.html" ? "no-store" : "public, max-age=31536000, immutable",
+      "Cache-Control": isDemo || path.basename(filePath) === "index.html" ? "no-store" : "public, max-age=31536000, immutable",
       "Content-Length": stats.size,
       "Content-Type": mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream",
     });
@@ -88,6 +90,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   const relativePath = pathname.replace(/^\/+/, "") || "index.html";
+  const isDemo = relativePath.startsWith('demo/runtime/');
   let filePath = path.resolve(dist, relativePath);
   if (filePath !== dist && !filePath.startsWith(`${dist}${path.sep}`)) {
     respond(res, 403, "Forbidden");
@@ -95,11 +98,15 @@ const server = http.createServer((req, res) => {
   }
   fs.stat(filePath, (error, stats) => {
     if (error || !stats.isFile()) {
+      if (isDemo) {
+        respond(res, 404, "Not found");
+        return;
+      }
       // Vite's history fallback keeps client-side routes refreshable.
       filePath = path.join(dist, "index.html");
     }
     log("request", { method: req.method, path: pathname });
-    sendFile(res, filePath, req.method);
+    sendFile(res, filePath, req.method, isDemo);
   });
 });
 

@@ -2,6 +2,7 @@ package com.kuikly.kuiklychat.dsl.chat
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,6 @@ import com.tencent.kuiklybase.chat.compose.ui.ChatMessageSlots
 import com.tencent.kuiklybase.chat.compose.ui.ChatScreen
 import com.tencent.kuiklybase.chat.compose.ui.ChatScreenConfig
 import com.tencent.kuiklybase.chat.compose.ui.ChatSlots
-import com.tencent.kuiklybase.chat.compose.ui.collectChatState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,7 +159,7 @@ private fun AgentCardDemoContent(
     actions: AgentCardDemoActions,
     onPersist: () -> Unit,
 ) {
-    val chatState = controller.collectChatState()
+    val chatState by controller.stateFlow.collectAsState()
     var wasSending by remember { mutableStateOf(false) }
     LaunchedEffect(chatState.isSending) {
         if (wasSending && !chatState.isSending) {

@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.flow
 internal class ComposeChatComponentDemoPage : ComposeContainer() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var liveProvider: LlmProvider? = null
+    private val plainTextDemo: Boolean get() = pageData.params.optString("demo_mode") == "plain_text"
     private val controller = ChatController(
         currentUser = ChatUser(id = "me", name = "我"),
         scope = scope,
@@ -91,7 +92,7 @@ internal class ComposeChatComponentDemoPage : ComposeContainer() {
 
     override fun created() {
         super.created()
-        liveProvider = createLiveProvider()
+        if (!plainTextDemo) liveProvider = createLiveProvider()
     }
 
     override fun pageWillDestroy() {
@@ -117,7 +118,7 @@ internal class ComposeChatComponentDemoPage : ComposeContainer() {
     }
 
     private fun reply(message: ChatMessage): Flow<ChatStreamEvent> {
-        val provider = liveProvider ?: return demoScriptedMarkdownReply(message)
+        val provider = liveProvider ?: return demoScriptedReply(message, plainTextDemo)
         return flow {
             provider.generateStream(message.text).collect { delta ->
                 emit(ChatStreamEvent.TextDelta(text = delta, format = TextFormat.MARKDOWN))
@@ -297,7 +298,7 @@ private fun demoInitialAiMessages(): List<ChatMessage> {
     )
 }
 
-private fun demoScriptedMarkdownReply(message: ChatMessage): Flow<ChatStreamEvent> = flow {
+private fun demoScriptedReply(message: ChatMessage, plainText: Boolean): Flow<ChatStreamEvent> = flow {
     val topic = message.text.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "这条消息" }
     val attachments = message.parts.filterIsInstance<MessagePart.Attachment>()
     val attachmentLine = if (attachments.isNotEmpty()) {
@@ -305,7 +306,8 @@ private fun demoScriptedMarkdownReply(message: ChatMessage): Flow<ChatStreamEven
     } else {
         ""
     }
-    val reply = """
+    val format = if (plainText) TextFormat.PLAIN else TextFormat.MARKDOWN
+    val reply = if (plainText) "收到：$topic\n这条回复由本地脚本生成，正在分段显示。" else """
         # $topic
 
         这是组件自带的脚本回复，用来看 **流式 Markdown**。$attachmentLine
@@ -313,7 +315,7 @@ private fun demoScriptedMarkdownReply(message: ChatMessage): Flow<ChatStreamEven
     var index = 0
     while (index < reply.length) {
         val end = minOf(index + 8, reply.length)
-        emit(ChatStreamEvent.TextDelta(text = reply.substring(index, end), format = TextFormat.MARKDOWN))
+        emit(ChatStreamEvent.TextDelta(text = reply.substring(index, end), format = format))
         index = end
         delay(28)
     }

@@ -32,22 +32,36 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yukiykchen.kuiklycha
 
 ## Compose 通用 IM
 
-在展示站选择 **Compose 通用 IM**，打开「项目群」或「林嘉」。可以发送文本、添加示例文件、引用回复、添加或取消回应，也可以置顶、编辑或撤回消息。两个会话使用独立的 `ChatController`。会话列表的未读数、输入状态与已读回执使用演示数据；本页不连接 IM 服务。
+在展示站选择 **Compose 通用 IM**，直接进入「Kuikly ChatUI 体验群」。可以发送文本、引用回复、添加或取消回应，也可以置顶、编辑或撤回消息。已读回执和机器人回复使用演示数据；本页不连接 IM 服务。
 
 直接访问：`http://localhost:8099/runtime/app.html?use_spa=1&page_name=compose_im_demo`。
 
 ## 真实 JS 编译产物
 
-`runtime/` 是 `:shared` 与 `:h5App` 的发布产物副本：
+共享演示入口使用 `:shared` 与 `:h5App` 的发布产物副本：
 
 - `runtime/app.html`：Web render 入口，默认 `page_name=compose_chat_component_demo`。
 - `runtime/page/nativevue2.js`：Kotlin/JS IR + KSP 页面注册，包含 `ComposeChatComponentDemoPage` 的编译代码。
 - `runtime/h5App.js`：Kuikly Web render 宿主入口。
 - `runtime/assets/`：编译链复制的静态资源。
 
-### 复现构建
+## Agent 流式 Markdown
 
-当前源码同时依赖 `com.tencent.kuiklybase:markdown:0.4.4` 和 `com.tencent.kuiklybase:KuiklyMarkdown:1.0.6-2.1.21`；前者传递的 `org.jetbrains:markdown:0.7.18` 与后者都带有 `org.intellij.markdown.html.DUMMY_ATTRIBUTES_CUSTOMIZER`，Kotlin/JS IR 链接会报 `IrPropertySymbolImpl is already bound`。只在 JS runtime classpath 排除该传递依赖即可完成编译：
+宣传站的 Agent 体验使用独立的 `:agent-web-demo` Kotlin/JS bundle，复用 `ChatScreen`、`ChatController` 和 Compose Markdown renderer。这个构建保留 Compose 所需的 Markdown parser，与含旧解析器的共享演示 bundle 分开加载。
+
+```bash
+./gradlew :agent-web-demo:jsBrowserProductionWebpack -Pkotlin.incremental.js=false
+cp demo-site/agent-web-demo/build/kotlin-webpack/js/productionExecutable/agent-markdown.js demo-site/runtime/page/agent-markdown.js
+cp demo-site/agent-web-demo/build/kotlin-webpack/js/productionExecutable/agent-markdown.js.LICENSE.txt demo-site/runtime/page/
+```
+
+演示入口：`runtime/agent-markdown.html?use_spa=1&page_name=agent_markdown_demo`。首次发送时读取 `runtime/assets/markdown_full_syntax.md`，逐段发送 Markdown 文本增量。回复操作只开启重新生成。输入框支持停止生成。
+
+示例改编自 [kuikly-compose-markdown 的语法测试文档](https://github.com/yukiykchen/kuikly-compose-markdown/blob/ab4ca10323d1f31a9f7bb72858b1ac40d8ead053/app/src/main/assets/markdown_full_syntax.md)，仅保留适合当前演示的章节。加载时会将两张外链占位图替换成站内素材。
+
+## 复现共享 IM 与 H5 宿主构建
+
+共享示例同时加载 Compose Markdown 和存量 Kuikly DSL Markdown。两者都可能携带同名解析器声明，Kotlin/JS IR 链接会报 `IrPropertySymbolImpl is already bound`。只在 JS runtime classpath 排除重复的传递依赖即可完成编译：
 
 ```bash
 ./gradlew :shared:packLocalJSBundleRelease -I demo-site/scripts/markdown-js.init.gradle.kts
@@ -73,17 +87,19 @@ node demo-site/scripts/patch-runtime-cache-module.cjs
 
 ### 运行验证
 
+在仓库根目录用 `npm ci` 安装 jsdom 后，在两个终端分别运行：
+
 ```bash
 node demo-site/scripts/serve-demo.cjs
-DEMO_ORIGIN=http://127.0.0.1:8099 NODE_PATH=$PWD/node_modules node demo-site/scripts/verify-runtime.cjs
+DEMO_ORIGIN=http://127.0.0.1:8099 node demo-site/scripts/verify-runtime.cjs
 ```
 
 验证脚本用 jsdom 补齐 `matchMedia` / `fetch` / canvas 等浏览器能力，加载 `runtime/app.html`，检查 Kuikly 渲染树、全局导出与脚本错误。
-当前验证结果为 `ROOT_CHILDREN=1`、`RENDER_NODES=22`、`ERRORS=0`、`RUNTIME_OK`。
+预期输出 `ERRORS=0` 和 `RUNTIME_OK`。该检查只覆盖共享演示的挂载；IM 和独立 Agent 演示的浏览器交互见[宣传站验证命令](../kuikly-chat-website/README.md#运行)。
 
 ## 演示边界
 
-聊天控制台加载真实编译产物，运行 Kuikly Compose DSL 的 `ChatScreen` 与脚本 Markdown 回复。它不是 Android / iOS / 鸿蒙真机渲染，也不连接真实模型服务。
+聊天控制台加载真实编译产物，运行 Kuikly Compose DSL 的 `ChatScreen` 与脚本回复。宣传站的流式 Markdown 体验使用上文的独立入口。浏览器演示不连接真实模型服务。
 
 左侧可以切换到同一个 bundle 内注册的 `chat_component_demo`、`agent_card_demo` 和 `router` 页面。
 

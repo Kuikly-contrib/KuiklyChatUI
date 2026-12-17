@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-
-const repository = 'https://github.com/Kuikly-contrib/KuiklyChatUI'
-const docs = 'https://github.com/Kuikly-contrib/KuiklyChatUI/blob/master/docs/api/usage.md'
+import { useEffect, useRef, useState } from 'react'
+import Customization from './Customization'
+import Experience from './Experience'
+import QuickStart from './QuickStart'
+import { docs, repository } from './siteLinks'
 
 type IconName =
   | 'arrow' | 'book' | 'check' | 'chevron' | 'code' | 'copy'
@@ -53,28 +54,6 @@ function Logo({ inverse = false }: { inverse?: boolean }) {
   </a>
 }
 
-function CopyCommand() {
-  const [copied, setCopied] = useState(false)
-  const command = 'implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.9-2.1.21")'
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(command)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2200)
-    } catch {
-      setCopied(false)
-    }
-  }
-  return <div className="install-command">
-    <span className="terminal-prompt">+</span>
-    <code>{command}</code>
-    <button onClick={copy} aria-label="复制依赖代码" title="复制依赖代码">
-      <Icon name={copied ? 'check' : 'copy'} size={17}/>
-    </button>
-    <span className={`copy-status ${copied ? 'visible' : ''}`} role="status" aria-live="polite">已复制依赖代码</span>
-  </div>
-}
-
 const screenshots = [
   { src: '/images/ios-chat.webp', name: 'iOS', caption: 'iPhone 模拟器 · 实际运行', alt: 'iOS 模拟器中运行的 KuiklyChatUI 聊天界面' },
   { src: '/images/android-chat.webp', name: 'Android', caption: 'Android 模拟器 · 实际运行', alt: 'Android 模拟器中运行的 KuiklyChatUI 聊天界面' },
@@ -94,58 +73,38 @@ function DeviceShot({ src, alt, name, order }: { src: string; alt: string; name:
 }
 
 function Hero() {
-  return <>
-    <section className="hero wrap" id="top">
+  return <section className="hero wrap" id="top">
       <div className="hero-grid" aria-hidden="true"/>
       <div className="hero-copy">
-        <a className="release" href={docs}>KuiklyChatUI 1.2.9 <span>最新版本</span><Icon name="arrow" size={14}/></a>
-        <h1>一套对话 UI<br/>运行在每个平台<span className="blue-period">.</span></h1>
-        <p>通用聊天能力沉淀于 Core，业务体验自由定制。<br className="desktop-break"/>从即时沟通到 Agent 协作，用 Kotlin Multiplatform 构建一致、精致的对话体验。</p>
+        <a className="release" href={docs.host}>KuiklyChatUI 1.2.9<Icon name="arrow" size={14}/></a>
+        <h1>一套 Kotlin 代码<br/>构建三端对话</h1>
+        <p>为 IM 和 Agent 复用会话状态、消息列表与输入框，按需替换业务卡片、交互和数据源。</p>
         <div className="hero-actions">
-          <a className="button button-primary" href={docs}>开始接入 <Icon name="arrow" size={17}/></a>
-          <a className="button button-quiet" href={repository}><Icon name="github" size={18}/> 查看源码</a>
+          <a className="button button-primary" href="#experience">在线体验 <Icon name="arrow" size={17}/></a>
+          <a className="button button-quiet" href="#quickstart"><Icon name="code" size={18}/> 快速接入</a>
         </div>
-        <div className="platform-line"><Icon name="layers" size={17}/><span>Android</span><span>iOS</span><span>HarmonyOS</span><span className="platform-extra"></span></div>
+        <div className="platform-line"><Icon name="layers" size={17}/><span>Android</span><span>iOS</span><span>HarmonyOS</span></div>
       </div>
       <div className="hero-visual" aria-label="三端聊天页面真实截图">
         <div className="hero-halo" aria-hidden="true"/>
         <div className="device-trio">{screenshots.map((shot, index) => <DeviceShot key={shot.name} {...shot} order={index}/>)}</div>
 
       </div>
-    </section>
-    <section className="install wrap"><CopyCommand/><a href={docs}>阅读接入指南 <Icon name="arrow" size={15}/></a></section>
-  </>
+  </section>
 }
-
-const customizations = [
-  { icon: 'layers' as IconName, name: 'ChatTheme', title: '品牌与视觉', desc: '定制主题、气泡、字体、颜色与圆角，让聊天体验融入你的品牌。' },
-  { icon: 'cube' as IconName, name: 'ChatSlots', title: '布局与组件', desc: '输入区、引用横幅、头像、时间与状态。按需替换，不受默认布局限制。' },
-  { icon: 'code' as IconName, name: 'ChatMessageBuilders', title: '消息与业务卡片', desc: '语音、视频、位置和业务卡片按类型渲染，九种消息变体都有明确边界。' },
-  { icon: 'reply' as IconName, name: 'ChatCallbacks', title: '操作与业务协议', desc: '播放、下载、转发与地图跳转由宿主接管，数据源和交互行为自由接入。' },
-]
 
 const agentCards = [
-  { icon: 'spark' as IconName, title: '思考过程', text: 'Reasoning 与流式 Markdown，让生成过程清晰可读。', className: 'reasoning' },
-  { icon: 'terminal' as IconName, title: '工具调用', text: '命令、读取、搜索与技能调用，状态和结果按时间线呈现。', className: 'tools' },
-  { icon: 'shield' as IconName, title: '审批交互', text: '提问、授权与任务中断，在对话内完成，不打断工作上下文。', className: 'approval' },
-  { icon: 'edit' as IconName, title: '文件编辑', text: '代码差异、增删行数与变更位置，一屏掌握 Agent 的修改。', className: 'changes' },
+  { icon: 'file' as IconName, title: '流式回答', text: '同一条回复随文本增量更新，即时渲染 Markdown、表格和带高亮的代码块。' },
+  { icon: 'stop' as IconName, title: '生成控制', text: '生成中可以停止，保留已收到的内容；也可以用原问题重新生成。' },
+  { icon: 'terminal' as IconName, title: '结构化事件', text: '复用 Agent 运行态组件，将宿主映射的工具调用、任务计划和文件差异显示为事件卡片。' },
+  { icon: 'layers' as IconName, title: '接入流式数据', text: '宿主将 AG-UI 或自有协议的事件转换为 SDK 的流式事件与消息模型。' },
 ]
-
-function AgentTimeline() {
-  return <div className="agent-timeline" aria-label="Agent 运行时间线示意">
-    <div className="timeline-head"><span className="agent-avatar"><Icon name="spark" size={17}/></span><div><strong>正在构建对话页面</strong><span>运行中 · 任务时间线</span></div><Icon name="chevron" size={16}/></div>
-    <div className="timeline-item"><span className="timeline-symbol done"><Icon name="check" size={13}/></span><div><strong>分析需求与现有组件</strong><code>Search · ChatScreen.kt</code></div><span className="timeline-time">1.2s</span></div>
-    <div className="timeline-item active"><span className="timeline-symbol"><Icon name="edit" size={13}/></span><div><strong>实现消息卡片与交互</strong><code>ChatMessageBuilders.kt</code><span className="diff"><b>+86</b><em>−12</em></span></div><span className="loading-bars"><i/><i/><i/></span></div>
-    <div className="timeline-question"><Icon name="shield" size={18}/><div><strong>需要你的确认</strong><p>是否运行 Android 与 iOS 的构建检查？</p><span className="timeline-button">运行构建</span></div></div>
-    <div className="timeline-composer"><span>继续描述你的任务…</span><Icon name="send" size={16}/></div>
-  </div>
-}
 
 const coreRows = [
   ['ChatController', '唯一状态源', '消息、草稿、回复、选中与运行状态。'],
   ['ChatMessage', '统一消息模型', '文本、媒体、位置、Agent 卡片与自定义内容。'],
-  ['ChatMessageSender', '宿主数据边界', '自由接入 SSE、WebSocket、AG-UI 或本地数据。'],
-  ['ChatHistoryLoader', '历史与分页', '按游标加载更早消息，保持列表锚点稳定。'],
+  ['ChatMessageSender', '宿主数据边界', '接收宿主发送逻辑与流事件，可对接自有服务。'],
+  ['ChatHistoryLoader', '历史与分页', '按消息 ID 请求更早的历史记录，保留列表锚点。'],
   ['ChatState', '可观察状态', '流式更新、发送队列、失败重试与断线恢复。'],
 ]
 
@@ -158,30 +117,29 @@ const features = [
   { icon: 'mic' as IconName, title: '语音与视频', desc: '时长、波形、播放进度与视频卡片，由宿主媒体能力驱动。', className: 'feature-voice' },
   { icon: 'location' as IconName, title: '位置消息', desc: '位置快照、地点与地址，点击交还宿主打开地图。', className: 'feature-location' },
   { icon: 'menu' as IconName, title: '长按与多选', desc: '气泡锚点菜单或底部弹层，多选后批量复制、转发与删除。', className: 'feature-menu' },
-  { icon: 'shield' as IconName, title: '离线发送与恢复', desc: '发送自动入队，连接恢复后按序发送；流式中断保留已接收内容。', className: 'feature-resilience' },
+  { icon: 'shield' as IconName, title: '发送队列与恢复', desc: '宿主通知连接状态后，队列按序恢复；可重试的流式错误保留已接收内容。', className: 'feature-resilience' },
 ]
 
 function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [customActive, setCustomActive] = useState(0)
+  const [zoomed, setZoomed] = useState<(typeof screenshots)[number] | null>(null)
+  const screenshotDialog = useRef<HTMLDialogElement>(null)
   const [showAll, setShowAll] = useState(false)
-  const [ready, setReady] = useState(false)
-
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setReady(true))
-    return () => cancelAnimationFrame(frame)
-  }, [])
+    if (zoomed && !screenshotDialog.current?.open) screenshotDialog.current?.showModal()
+  }, [zoomed])
 
-  return <div className={ready ? 'site ready' : 'site'}>
+  return <div className="site">
     <header className="site-header">
       <div className="header-inner wrap">
         <Logo/>
         <nav className={mobileOpen ? 'nav nav-open' : 'nav'} aria-label="主导航">
+          <a href="#experience" onClick={() => setMobileOpen(false)}>在线体验</a>
+          <a href="#quickstart" onClick={() => setMobileOpen(false)}>快速接入</a>
           <a href="#platforms" onClick={() => setMobileOpen(false)}>跨端体验</a>
-          <a href="#core" onClick={() => setMobileOpen(false)}>通用 Core</a>
           <a href="#customize" onClick={() => setMobileOpen(false)}>业务自定义</a>
           <a href="#agent" onClick={() => setMobileOpen(false)}>Agent 对话</a>
-          <a href={docs} onClick={() => setMobileOpen(false)}>开发文档</a>
+          <a href={docs.usage} onClick={() => setMobileOpen(false)}>开发文档</a>
         </nav>
         <a className="header-github" href={repository} aria-label="打开 GitHub 仓库"><Icon name="github" size={21}/></a>
         <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? '收起导航' : '展开导航'} aria-expanded={mobileOpen}><Icon name={mobileOpen ? 'x' : 'menu'} size={23}/></button>
@@ -189,68 +147,62 @@ function App() {
     </header>
     <main>
       <Hero/>
+      <Experience/>
+      <QuickStart/>
       <section className="platform-section wrap" id="platforms">
         <div className="section-heading"><h2>三端一致，不必三端重写<span>.</span></h2><p>同一套消息模型、状态流转和交互设计，在 Android、iOS 与 HarmonyOS 上共同运行。差异留给平台能力，产品体验保持一致。</p></div>
         <div className="platform-captures">
-          {screenshots.map((shot, index) => <figure key={shot.name}><div className="capture-image"><img src={shot.src} alt={shot.alt} loading="lazy"/></div><figcaption><span><i className={`platform-symbol platform-symbol-${index}`}/>{shot.name}</span><span>{shot.caption}</span></figcaption></figure>)}
+          {screenshots.map((shot, index) => <figure key={shot.name}><button type="button" className="capture-image" onClick={() => setZoomed(shot)} aria-label={'放大 ' + shot.name + ' 截图'}><img src={shot.src} alt={shot.alt} loading="lazy"/><span>查看大图</span></button><figcaption><span><i className={`platform-symbol platform-symbol-${index}`}/>{shot.name}</span><span>{shot.caption}</span></figcaption></figure>)}
         </div>
         <div className="platform-proof"><span><Icon name="check" size={16}/>同一套业务代码</span><span><Icon name="check" size={16}/>统一的主题与组件</span><span><Icon name="check" size={16}/>平台能力按需适配</span><span><Icon name="check" size={16}/>实际应用运行画面</span></div>
-      </section>
-      <section className="customize-section" id="customize">
-        <div className="wrap">
-            <div className="section-heading"><h2>通用底座，承载你的业务表达<span>.</span></h2><p>从品牌视觉、消息卡片到业务交互，只定制需要变化的部分。通用核心跨端复用，业务协议与平台能力由你决定。</p></div>
-          <div className="customize-workbench">
-            <div className="customization-options" role="tablist" aria-label="业务自定义方式">
-              {customizations.map((item, index) => <button role="tab" aria-selected={customActive === index} className={`customization ${customActive === index ? 'selected' : ''}`} key={item.name} onClick={() => setCustomActive(index)}><span className="custom-icon"><Icon name={item.icon}/></span><div><h3>{item.title}<code>{item.name}</code></h3><p>{item.desc}</p></div><Icon name="chevron" size={19}/></button>)}
+        <div className="native-adaptation">
+          <div className="native-copy">
+            <span className="native-label"><Icon name="spark" size={17}/> 一致的底座，各不相同的精彩</span>
+            <h3>跨端体验一致，原生特色自由生长<span>.</span></h3>
+            <p>消息、状态、流式与交互由 KuiklyChatUI 跨端统一保障。你不需要为 Android、iOS、鸿蒙重复实现聊天逻辑，却可以让每个平台拥有最贴合系统的体验。</p>
+            <div className="native-layers">
+              <div className="native-layer"><span className="layer-number">01</span><div><strong>通用核心，跨端一致</strong><p>消息模型、流式状态、发送队列、回复与媒体交互，三端共享同一套行为。</p></div></div>
+              <div className="native-layer"><span className="layer-number">02</span><div><strong>平台原生能力</strong><p>长按菜单可按平台适配。液态玻璃适用于 iOS 26+，不支持时回退为常规样式；相机、地图等能力由宿主接入。</p></div></div>
+              <div className="native-layer"><span className="layer-number">03</span><div><strong>业务自定义，自由组合</strong><p>品牌视觉、消息卡片、业务操作与协议都由你决定；通用底座与平台特色随业务组合，不被默认 UI 限制。</p></div></div>
             </div>
-            <div className="code-window">
-              <div className="code-header"><span/><span/><span/><div>ChatExperience.kt</div></div>
-              <pre><code><span className="code-comment">// 只定制业务需要的部分</span>{'\n'}<span className="code-blue">ChatScreen</span>({'\n'}  controller = controller,{'\n'}  theme = <span className="code-blue">ChatTheme</span>.Default.copy({'\n'}    accentColor = <span className="code-purple">0xFF</span>4169E1,{'\n'}    bubbleRadius = <span className="code-purple">18f</span>,{'\n'}  ),{'\n'}  slots = <span className="code-blue">ChatSlots</span>({'\n'}    message = <span className="code-blue">ChatMessageSlots</span>({'\n'}      builders = <span className="code-blue">ChatMessageBuilders</span>({'\n'}        <span className="code-accent">{customizations[customActive].name === 'ChatMessageBuilders' ? 'audioMessageBuilder' : 'customMessageBuilder'}</span> = {'{'} message, part, ... {'->'}{'\n'}          <span className="code-blue">YourBusinessCard</span>(message, part){'\n'}        {'}'},{'\n'}      ),{'\n'}    ),{'\n'}  ),{'\n'})</code></pre>
-              <div className="code-footer"><Icon name="check" size={15}/><span>共享 Core · 独立业务 UI · 无需平台分支</span></div>
-            </div>
+            <a className="text-link" href={docs.glass}>了解原生适配与降级 <Icon name="arrow" size={16}/></a>
           </div>
-          <div className="native-adaptation">
-            <div className="native-copy">
-              <span className="native-label"><Icon name="spark" size={17}/> 一致的底座，各不相同的精彩</span>
-              <h3>跨端体验一致，原生特色自由生长<span>.</span></h3>
-              <p>消息、状态、流式与交互由 KuiklyChatUI 跨端统一保障。你不需要为 Android、iOS、鸿蒙重复实现聊天逻辑，却可以让每个平台拥有最贴合系统的体验。</p>
-              <div className="native-layers">
-                <div className="native-layer"><span className="layer-number">01</span><div><strong>通用核心，跨端一致</strong><p>消息模型、流式状态、发送队列、回复与媒体交互，三端共享同一套行为。</p></div></div>
-                <div className="native-layer"><span className="layer-number">02</span><div><strong>原生能力，各展所长</strong><p>通过 Module / View 接入 iOS 液态玻璃、原生菜单、相机、地图与系统能力，不必牺牲平台体验。</p></div></div>
-                <div className="native-layer"><span className="layer-number">03</span><div><strong>业务自定义，自由组合</strong><p>品牌视觉、消息卡片、业务操作与协议都由你决定；通用底座与平台特色随业务组合，不被默认 UI 限制。</p></div></div>
-              </div>
-              <a className="text-link" href={docs}>了解原生适配与降级 <Icon name="arrow" size={16}/></a>
-            </div>
-            <div className="native-visual native-gallery">
-              <figure className="native-phone"><img src="/images/ios-native-menu.webp" alt="iOS 长按消息弹出的原生液态玻璃菜单，包含表情回应和业务操作"/><figcaption>iOS<span>液态玻璃菜单</span></figcaption></figure>
-              <figure className="native-phone"><img src="/images/harmony-native-menu.webp" alt="HarmonyOS 长按消息弹出的原生菜单，包含表情回应和业务操作"/><figcaption>HarmonyOS<span>原生消息菜单</span></figcaption></figure>
-              <figure className="native-phone"><img src="/images/android-native-menu.webp" alt="Android 长按消息弹出的原生菜单，包含表情回应和业务操作"/><figcaption>Android<span>原生消息菜单</span></figcaption></figure>
-            </div>
+          <div className="native-visual native-gallery">
+            <figure className="native-phone"><img src="/images/ios-native-menu.webp" loading="lazy" alt="iOS 长按消息弹出的原生液态玻璃菜单，包含表情回应和业务操作"/><figcaption>iOS<span>液态玻璃菜单</span></figcaption></figure>
+            <figure className="native-phone"><img src="/images/harmony-native-menu.webp" loading="lazy" alt="HarmonyOS 上的长按消息菜单，包含表情回应和业务操作"/><figcaption>HarmonyOS<span>长按消息菜单</span></figcaption></figure>
+            <figure className="native-phone"><img src="/images/android-native-menu.webp" loading="lazy" alt="Android 上的长按消息菜单，包含表情回应和业务操作"/><figcaption>Android<span>长按消息菜单</span></figcaption></figure>
           </div>
         </div>
       </section>
+      <section className="customize-section" id="customize"><div className="wrap"><Customization/></div></section>
       <section className="agent-section wrap" id="agent">
-        <div className="agent-intro"><div><span className="agent-label"><Icon name="spark" size={17}/> Agent 通用对话 UI</span><h2>不止回答，<br/>让每一步协作清晰可见<span>.</span></h2><p>把对话、工具调用、任务状态和人工确认组织成完整工作流。适用于编程助手、业务 Agent 与通用 AI 应用。</p><a className="text-link" href={docs}>了解 Agent 接入 <Icon name="arrow" size={16}/></a></div><AgentTimeline/></div>
+        <div className="agent-intro"><h2>从流式回答到 Agent 事件</h2><p>用同一个会话界面呈现长回复和任务状态。模型、工具执行和业务权限由宿主或服务端负责。</p><a className="text-link" href={docs.agent}>查看 Agent 数据接入 <Icon name="arrow" size={16}/></a></div>
         <div className="agent-capabilities">{agentCards.map(card => <div key={card.title}><Icon name={card.icon} size={22}/><h3>{card.title}</h3><p>{card.text}</p></div>)}</div>
         <div className="agent-showcase">
-          <div className="agent-event-copy"><span className="agent-label"><Icon name="layers" size={17}/> Agent 事件卡片</span><h3>把每一次事件，变成清晰的界面</h3><p>思考过程、工具调用、任务计划、文件变更与交互审批，都以结构化卡片呈现。状态随事件实时更新，用户始终知道 Agent 正在做什么、接下来需要做什么。</p><div className="event-types"><span>思考与计划</span><span>工具与命令</span><span>文件变更</span><span>交互审批</span></div></div>
+          <div className="agent-event-copy"><h3>在会话中查看任务进度</h3><p>用户可以展开工具调用查看命令和结果，也能从任务计划、文件差异和需要确认的请求中了解当前进度。</p><div className="event-types"><span>任务计划</span><span>工具调用</span><span>文件差异</span><span>人工确认</span></div></div>
           <div className="agent-shot"><img src="/images/agent-event-card.webp" alt="Agent 事件卡片实际界面" loading="lazy"/><span>实际界面 · iOS</span></div>
         </div>
       </section>
       <section className="core-section" id="core">
         <div className="wrap core-layout">
-          <div className="core-copy"><h2>通用 Core，沉淀可复用的会话能力<span>.</span></h2><p>统一消息模型、会话状态、流式输出、发送队列与历史分页。业务接入数据源并决定渲染，跨端共享同一套逻辑；原生模块与平台交互留在宿主扩展边界。</p><a className="text-link" href={docs}>查看 Core API <Icon name="arrow" size={16}/></a><div className="core-flow"><span>业务数据源</span><Icon name="arrow" size={15}/><strong>ChatController</strong><Icon name="arrow" size={15}/><span>Compose UI</span></div></div>
+          <div className="core-copy"><h2>通用 Core，沉淀可复用的会话能力<span>.</span></h2><p>统一消息模型、会话状态、流式输出、发送队列与历史分页。业务接入数据源并决定渲染，跨端共享同一套逻辑；原生模块与平台交互留在宿主扩展边界。</p><a className="text-link" href={docs.core}>查看 Core API <Icon name="arrow" size={16}/></a><div className="core-flow"><span>业务数据源</span><Icon name="arrow" size={15}/><strong>ChatController</strong><Icon name="arrow" size={15}/><span>Compose UI</span></div></div>
           <div className="core-table">{coreRows.map(([name, role, detail]) => <div className="core-row" key={name}><div><code>{name}</code><span>{role}</span></div><p>{detail}</p></div>)}</div>
         </div>
       </section>
       <section className="features-section wrap" id="features">
-        <div className="section-heading"><h2>开箱即用的对话能力<span>.</span></h2><p>从消息呈现到协作操作，从弱网恢复到 Agent 运行态。常用功能开箱可用，专业场景自由扩展。</p></div>
+        <div className="section-heading"><h2>常用对话能力<span>.</span></h2><p>从消息呈现到协作操作，从弱网恢复到 Agent 运行态。组件负责呈现与交互，宿主按需接入消息和媒体服务。</p></div>
         <div className="feature-grid">{features.map(feature => <article className={`feature ${feature.className} ${!showAll && feature.className === 'feature-resilience' ? 'feature-extra' : ''}`} key={feature.title}><div className="feature-icon"><Icon name={feature.icon} size={23}/></div><h3>{feature.title}</h3><p>{feature.desc}</p></article>)}</div>
-        <button className="show-features" onClick={() => setShowAll(!showAll)}>{showAll ? '收起扩展能力' : '查看完整能力清单'} <Icon name="chevron" size={17}/></button>
+        <button className="show-features" onClick={() => setShowAll(!showAll)}>{showAll ? '收起扩展能力' : '查看发送与恢复能力'} <Icon name="chevron" size={17}/></button>
       </section>
-      <section className="final-cta wrap"><div className="cta-mark"><Icon name="cube" size={36}/></div><h2>把精力放在产品上，<br/>对话体验交给 KuiklyChatUI<span>.</span></h2><p>一个依赖，一套 Kotlin 代码，开启跨端对话体验。</p><div className="hero-actions"><a className="button button-primary" href={docs}>开始接入 <Icon name="arrow" size={17}/></a><a className="button button-quiet" href={repository}><Icon name="github" size={18}/> GitHub</a></div></section>
+      <section className="final-cta wrap"><div className="cta-mark"><Icon name="cube" size={36}/></div><h2>把精力放在产品上，<br/>对话体验交给 KuiklyChatUI<span>.</span></h2><p>选择适合你平台的接入示例，先跑通一条消息。</p><div className="hero-actions"><a className="button button-primary" href="#quickstart">快速接入 <Icon name="arrow" size={17}/></a><a className="button button-quiet" href={repository}><Icon name="github" size={18}/> GitHub</a></div></section>
     </main>
-    <footer className="site-footer"><div className="wrap"><Logo inverse/><p>基于 Kuikly 与 Kotlin Multiplatform 构建的跨端聊天与 Agent UI 组件库。</p><div className="footer-links"><a href={docs}>开发文档</a><a href={repository}>GitHub</a><a href="#top">回到顶部 <Icon name="arrow" size={14}/></a></div><span className="copyright">KuiklyChatUI · Apache 2.0</span></div></footer>
+    <dialog className="screenshot-dialog" ref={screenshotDialog} onClose={() => setZoomed(null)} aria-label={zoomed ? zoomed.name + ' 聊天截图' : undefined}>
+      {zoomed && <>
+        <div><strong>{zoomed.name} · 实际运行</strong><form method="dialog"><button type="submit">关闭</button></form></div>
+        <img src={zoomed.src} alt={zoomed.alt}/>
+      </>}
+    </dialog>
+    <footer className="site-footer"><div className="wrap"><Logo inverse/><p>基于 Kuikly 与 Kotlin Multiplatform 构建的跨端聊天与 Agent UI 组件库。</p><div className="footer-links"><a href={docs.usage}>开发文档</a><a href={repository}>GitHub</a><a href="#top">回到顶部 <Icon name="arrow" size={14}/></a></div><span className="copyright">KuiklyChatUI</span></div></footer>
   </div>
 }
 

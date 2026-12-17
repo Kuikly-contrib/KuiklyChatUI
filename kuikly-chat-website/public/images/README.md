@@ -8,13 +8,13 @@
 - `ios-chat.webp`：iOS 模拟器聊天页。
 - `harmony-chat.webp`：HarmonyOS 模拟器聊天页。
 
-## 长按消息原生菜单
+## 长按消息菜单
 
 - `ios-native-menu.webp`：iOS 液态玻璃菜单。
-- `harmony-native-menu.webp`：HarmonyOS 原生消息菜单。
-- `android-native-menu.webp`：Android 原生消息菜单。
+- `harmony-native-menu.webp`：HarmonyOS 长按消息菜单。
+- `android-native-menu.webp`：Android 长按消息菜单。
 
 ## Agent 与内容展示
 
 - `agent-event-card.webp`：Agent 事件卡片，呈现思考、工具调用和审批事件。
-- `markdown.png`：Markdown 消息界面。
+- `markdown.png`：保留的 Markdown 静态截图；宣传站现使用在线 Markdown 演示。

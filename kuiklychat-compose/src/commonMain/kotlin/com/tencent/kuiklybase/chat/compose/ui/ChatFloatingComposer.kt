@@ -39,6 +39,8 @@ import com.tencent.kuikly.compose.ui.graphics.SolidColor
 import com.tencent.kuikly.compose.ui.graphics.StrokeCap
 import com.tencent.kuikly.compose.ui.platform.LocalFocusManager
 import com.tencent.kuikly.compose.ui.platform.LocalSoftwareKeyboardController
+import com.tencent.kuikly.compose.ui.semantics.contentDescription
+import com.tencent.kuikly.compose.ui.semantics.semantics
 import com.tencent.kuikly.compose.ui.text.TextStyle
 import com.tencent.kuikly.compose.ui.text.input.ImeAction
 import com.tencent.kuikly.compose.ui.unit.dp
@@ -292,7 +294,8 @@ internal fun ChatFloatingComposer(
                         .size(FLOATING_ACTION_SIZE)
                         .clip(CircleShape)
                         .background(buttonColor)
-                        .clickable(enabled = isSending || canSend) { submitOrStop() },
+                        .clickable(enabled = isSending || canSend) { submitOrStop() }
+                        .semantics { contentDescription = if (isSending) strings.stop else strings.send },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isSending) {

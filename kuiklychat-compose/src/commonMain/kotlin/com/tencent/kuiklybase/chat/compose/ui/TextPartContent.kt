@@ -99,9 +99,9 @@ private fun DefaultTextPartContent(
                     },
                     isStreaming = isStreaming,
                     messageId = message.id,
-                    onCopyCode = { code ->
-                        latestCopyHandler.value?.invoke(code)
-                    },
+                    onCopyCode = if (callbacks.onCopyToClipboard != null) {
+                        { code -> latestCopyHandler.value?.invoke(code) }
+                    } else null,
                     customBlocks = slots.markdownCustomBlocks,
                     modifier = modifier,
                 )

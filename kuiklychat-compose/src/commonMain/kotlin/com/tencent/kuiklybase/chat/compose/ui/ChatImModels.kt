@@ -231,6 +231,6 @@ internal fun imMessageSummary(message: ChatMessage, strings: ChatImStrings): Str
 
 internal const val MAX_MENTION_SUGGESTIONS = 5
 // RFC 3986 URI characters only, so adjacent CJK punctuation and text stay outside the link.
-private val LINK_REGEX = Regex("""(?i)\b(?:https?://|www\.)[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+""")
+private val LINK_REGEX = Regex("""\b(?:https?://|www\.)[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+""", RegexOption.IGNORE_CASE)
 private const val TRAILING_LINK_PUNCTUATION = ".,;:!?)]}'\"，。；：！？）】」"
 
