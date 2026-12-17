@@ -70,14 +70,14 @@ internal val ChatMessage.containsSystemNotice: Boolean
 
 ### Adapter 规则
 
-`AgUiChatMessageMapper` 按以下顺序规范化 legacy 消息：
+宿主接入协议数据时，可以按以下顺序转换消息：
 
 1. `MessageType.CUSTOM` 或带 `agUiKind` 的内容继续映射 `MessagePart.Custom` /
    AgentCard，避免 Tool/Reasoning 卡片退化。
 2. plain `MessageType.SYSTEM` 且 content 非空时映射唯一 `SystemNotice`。
 3. 其他类型维持各自 Text/Attachment 映射。
 
-协议层的 `AgUiRole.SYSTEM` 是否可见仍由 `AgUiSession` 决定；`compose/ui` 不读取角色字符串。
+协议中的 system 角色是否可见由宿主决定。供模型消费的系统提示不应直接转为聊天列表里的 `SystemNotice`；`compose/ui` 不读取协议角色字符串。
 
 ### UI、slot 与路由优先级
 

@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-11-17
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
@@ -10,29 +10,11 @@ owner: @kuikly-chat-team
 
 ## 1. 添加依赖
 
-标准平台使用 `1.2.9-2.1.21`，鸿蒙使用 `1.2.9-2.0.21-KBA-010`。仓库地址与模块选择见 [host-integration.md](host-integration.md)。
+标准平台使用 `1.2.9-2.1.21`，鸿蒙使用 `1.2.9-2.0.21-KBA-010`。先按[宿主接入指南](host-integration.md#标准平台)配置 Maven 仓库和共享模块的 `commonMain` 依赖。
+
+仅当同一个 Android 宿主同时使用 Compose 和已冻结的 Kuikly DSL 时，才在 Android 应用模块的 `build.gradle.kts` 排除重复的 Markdown 解析器。两套 UI 所需的 Markdown 构件由 ChatUI 传递，不需要额外添加。
 
 ```kotlin
-repositories {
-    google()
-    mavenCentral()
-    maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-tencent/") }
-}
-
-dependencies {
-    // Compose UI；kuiklychat-core 会随它传递。
-    implementation("com.tencent.kuiklybase:kuiklychat-compose:1.2.9-2.1.21")
-
-    // Kuikly DSL 会话页时改用或追加：
-    // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.9-2.1.21")
-
-    // Preview / Mock 必须显式依赖：
-    // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.9-2.1.21")
-}
-
-// 只用一套 UI 时不要加下面的排除。
-// 只有 Compose 与 Kuikly DSL 同时接入时，Android 宿主才排除重复的 Markdown parser。
-// 不要在宿主 dependencies 中手写 markdown / KuiklyMarkdown；它们由 ChatUI 模块传递。
 configurations.configureEach {
     exclude(group = "org.jetbrains", module = "markdown")
 }
@@ -74,6 +56,7 @@ val controller = ChatController(
 
 ```kotlin
 import com.tencent.kuiklybase.chat.compose.ui.ChatScreen
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreenConfig
 
 ChatScreen(
     controller = controller,
@@ -86,6 +69,8 @@ ChatScreen(
 `ChatScreen` 的两个重载分别对应无用户解析和 `ChatUserResolutionConfig`；后者要求 `cacheNamespace` 非空。自定义整条消息渲染时传入 `rendererRegistry`，默认行为由 `defaultChatRendererRegistry()` 提供。
 
 `ChatScreenConfig.Default` 的 `composerBottomInsetDp` 为 `0f`；宿主自行处理系统底部安全区时才需要传入额外 inset。
+
+通用 IM 与 Agent 分别使用 [`ChatImScreen`](chat-ui.md#compose-im) 和 `ChatScreen(controller = controller, preset = ChatScreenPreset.AGENT)`。Agent 后端的流式事件和卡片映射见[流式数据接入](../design/feature-agui-protocol.md)。
 
 ## 4. 渲染 Kuikly DSL 会话页（已冻结 / 仅存量兼容）
 
@@ -111,20 +96,26 @@ Demo 不向底部输入区传 `pagerData.safeAreaInsets.bottom`；`ChatControlle
 
 ## 5. 富消息与附件
 
-消息正文是有序 `MessagePart`，包含 `Text`、`Attachment`、`AgentCardContent`、`Custom` 与 `SystemNotice`。新增卡片数据应扩展共享 `AgentCard` / `MessagePart`，不要增加第二套消息模型。
+消息正文是一组有序的 `MessagePart`。业务卡片可使用 `MessagePart.Custom` 和[自定义 Builder](chat-ui.md#message-model-9-variants--builders-dispatch)；SDK 的 Agent 卡片则使用 `MessagePart.AgentCardContent`。
 
 ```kotlin
+import com.tencent.kuiklybase.chat.compose.core.ChatMessage
+import com.tencent.kuiklybase.chat.compose.core.ChatUser
+import com.tencent.kuiklybase.chat.compose.core.MessagePart
+
 val message = ChatMessage(
     id = "user-1",
     author = ChatUser(id = "me", name = "我"),
     parts = listOf(
         MessagePart.Text("帮我看看这张图"),
-        MessagePart.Attachment(/* ... */),
+        MessagePart.Attachment(id = "image-1", uri = imageUri, mimeType = "image/png"),
     ),
     outgoing = true,
 )
 controller.upsertExternalMessage(message)
 ```
+
+`imageUri` 由宿主提供，可使用已授权的本地资源地址或已上传的图片地址。
 
 ## 6. Agent 双行输入卡片与 iOS 液态玻璃
 
@@ -132,7 +123,9 @@ controller.upsertExternalMessage(message)
 
 ### 6.1 开箱即用：`ChatScreen` + `ChatComposerStyle.AGENT_CARD`
 
-当宿主直接使用 `ChatScreen` 渲染整页会话时，在 `ChatScreenConfig` 中切到 `ChatComposerStyle.AGENT_CARD`，并按需接入顶部排队横幅、底部工具栏插槽、外部运行停止回调与附件命令面板：
+当宿主直接使用 `ChatScreen` 渲染整页会话时，可在 `ChatScreenConfig` 中切到 `ChatComposerStyle.AGENT_CARD`。以下是扩展示例，横幅、工具栏、附件选择和外部停止逻辑由宿主提供：
+
+内置 Agent 输入框在 Controller 正在发送时禁用输入。发送队列属于 Controller；如果宿主希望生成期间仍能提交消息，应由自己的提交入口调用发送 API。
 
 ```kotlin
 import com.tencent.kuiklybase.chat.compose.ui.ChatAttachmentCommandTile
@@ -150,7 +143,7 @@ ChatScreen(
         composerAllowSubmit = sessionReady,
         isExternalGenerating = agentRunning,
         composerPlaceholderWhenSending = "正在发送…",
-        composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
+        composerPlaceholderWhenGenerating = "Agent 回复中…",
     ),
     slots = ChatSlots(
         composerAboveContent = { QueueBanner() },
@@ -160,7 +153,7 @@ ChatScreen(
     callbacks = ChatCallbacks(
         pickAttachmentsFromCommand = { tile -> pickHostAttachments(tile) },
         attachmentCommandTiles = listOf(
-            ChatAttachmentCommandTile.PHOTO_LIBRARY,
+            ChatAttachmentCommandTile.GALLERY,
             ChatAttachmentCommandTile.CAMERA,
             ChatAttachmentCommandTile.FILE,
         ),
@@ -176,6 +169,9 @@ ChatScreen(
 
 ```kotlin
 import com.tencent.kuiklybase.chat.compose.ui.ChatAgentComposer
+import com.tencent.kuiklybase.chat.compose.ui.ChatComposerStyle
+import com.tencent.kuiklybase.chat.compose.ui.ChatSlots
+import com.tencent.kuiklybase.chat.compose.ui.isChatLiquidGlassSupported
 
 ChatAgentComposer(
     controller = controller,
@@ -187,7 +183,7 @@ ChatAgentComposer(
         composerAllowSubmit = allowSubmit,
         isExternalGenerating = agentRunning,
         composerPlaceholderWhenSending = "正在发送…",
-        composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
+        composerPlaceholderWhenGenerating = "Agent 回复中…",
     ),
     slots = ChatSlots(
         composerAboveContent = { QueueBanner() },
@@ -223,10 +219,18 @@ ChatUI 通过 `isChatLiquidGlassSupported()`（内部调用 `PlatformUtils.isLiq
 `ChatConversationStore` 由宿主实现或测试时用 `MemoryChatConversationStore`；`ChatConversationDirectory` 负责保存、切换和归档。切换后把返回的消息列表交给 `ChatController.showConversation()`，重新生成使用 `regenerateReply(messageId)`。
 
 ```kotlin
+import com.tencent.kuiklybase.chat.compose.core.ChatConversationDirectory
+import com.tencent.kuiklybase.chat.compose.core.MemoryChatConversationStore
+import com.tencent.kuiklybase.chat.compose.core.showConversation
+
 val directory = ChatConversationDirectory(MemoryChatConversationStore())
 directory.reload()
-val messages = directory.switchTo("conversation-id")
-controller.showConversation(messages)
+// 首次进入时可调用 controller.showConversation(directory.messagesFor(directory.activeConversationId))。
+// targetConversationId 来自宿主会话列表。
+if (targetConversationId != directory.activeConversationId) {
+    val messages = directory.open(targetConversationId, current = controller.state.messages)
+    controller.showConversation(messages)
+}
 ```
 
 ## 8. Preview / Mock
@@ -235,4 +239,4 @@ controller.showConversation(messages)
 
 ## 9. 验证
 
-宿主接入后至少验证：空输入与并发发送被拒绝、流式增量落在同一条消息、停止生成后可重试、页面销毁后协程取消、附件和自定义 renderer 在两套 UI 中都能渲染。库侧改动使用 `bash scripts/ci-gates.sh` 跑 layer 与 Android 编译/单测。
+宿主接入后至少验证：空输入被拒绝；配置 `sender` 后，发送中和离线提交的消息按序出队；流式增量落在同一条回复；中断后已接收的文本保留；页面销毁后协程取消。使用附件、自定义渲染或真实后端的宿主，还应验证相应的数据和权限链路。库侧改动使用 `bash scripts/ci-gates.sh` 检查分层与 Android 编译/单测。

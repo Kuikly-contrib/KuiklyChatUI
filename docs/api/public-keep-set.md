@@ -10,7 +10,7 @@ owner: @kuikly-chat-team
 `scripts/check-public-api.sh` 会阻断新增 public 声明，并在收口后要求同步删除基线行。
 各库模块（含 Ohos `build.ohos.gradle.kts`）默认严格 `explicitApi()`；`scripts/check-layer-deps.sh` 规则 14 阻断 Warning 模式与属性开关。规则 17 阻断伞形 `api()` testing。
 
-**当前发布线是 1.0.x（当前 1.2.9），但 dump 仍是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
+**当前版本为 1.2.9，dump 是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
 
 发布构件：
 
@@ -29,8 +29,8 @@ owner: @kuikly-chat-team
 
 | 级别 | 含义 | 例子 |
 |------|------|------|
-| Stable（拟冻结候选） | 当前 1.0.x 可调用；冻结前仍允许小版本修正，冻结后变更走 major | `ChatController` / `ChatMessage` / `MessagePart` / `ChatState` / `ChatTheme` / `ChatStrings`；`ChatScreen`、`ChatControllerSession`、`ChatDockComposer`；`MessageRendererRegistry` |
-| Evolving | 1.0.x 内可增补和调整，调用方应跟版本阅读文档 | attachments / media config、conversation directory、composer config、slots 细分、channel config |
+| Stable（拟冻结候选） | 冻结前仍允许小版本修正，冻结后变更走 major | `ChatController` / `ChatMessage` / `MessagePart` / `ChatState` / `ChatTheme` / `ChatStrings`；`ChatScreen`、`ChatControllerSession`、`ChatDockComposer`；`MessageRendererRegistry` |
+| Evolving | 可随版本增补和调整，调用方应按构件版本查阅文档 | attachments / media config、conversation directory、composer config、slots 细分、channel config |
 | Provider / Experimental | 协议与平台扩展面，暂不承诺 1.x 语义稳定 | `LlmProvider`、`LlmTransport`、`SseDecoder`、`LlmChatMessage`；历史封装 `LlmChatController` / `rememberLlmChatController()` |
 | Internal SPI | 跨模块但非 App 契约 | `SseDecoder` 内部路径、`UserCache.observe`、`toCore` / `persistParts` / `withExtra` |
 | internal | 实现细节，禁止冻结 | View/Attr/Event 叶子、布局估算、`AttachmentDraft` |

@@ -1,12 +1,12 @@
 ---
 title: Kuikly Chat UI SDK 重构设计：Compose DSL 优先
-status: in_progress
-last_updated: 2026-12-09
+status: archived
+last_updated: 2026-12-17
 ---
 
 # Kuikly Chat UI SDK 重构设计：Compose DSL 优先
 
-- **状态**：🔄 Compose DSL 首期开发中
+- **状态**：历史设计，以下进度为首期记录。现行接口见 [API 使用指南](../api/usage.md)，流式协议接入见 [Agent 流式数据接入](feature-agui-protocol.md)。
 - **版本**：v2.1
 - **日期**：2026-08-03
 - **优先级**：P0

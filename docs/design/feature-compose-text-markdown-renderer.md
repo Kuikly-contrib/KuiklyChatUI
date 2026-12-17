@@ -8,6 +8,8 @@ owner: @kuikly-chat-team
 
 ## Status: ✅ Implemented
 
+> 本文主体记录首期渲染设计。1.2.9 使用独立的 Compose Markdown 渲染依赖，已能展示图片；语法范围可参考[宣传站演示样例](../../demo-site/runtime/assets/markdown_full_syntax.md)。脚注和 Mermaid 不在当前演示范围内。
+
 ## 目标
 将默认气泡内的 `MessagePart.Text` 升级为可配置的 part 级文本渲染，
 对齐 Flutter `FlyerChatTextMessage` / `SimpleTextMessage`（见
@@ -129,7 +131,7 @@ data class ChatCallbacks(
 
 - 段落、ATX 标题、引用、水平线、有序/无序列表；
 - fenced code block、行内 code、粗体、斜体和现有表格子集；
-- Markdown 显式链接 `[label](url)`；不自动执行 HTML，也不加载 Markdown 图片。
+- Markdown 显式链接 `[label](url)`；首期不自动执行 HTML，也不加载 Markdown 图片。
 
 解析失败或未闭合语法必须原样降级，不能吞字符。代码块保持由外层消息列表滚动，不创建同方向
 内层滚动容器。

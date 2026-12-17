@@ -7,13 +7,12 @@ owner: @kuikly-chat-team
 # 错误处理规范
 
 ## 消息级
-- 发送失败：`ChatMessage.status = MessageStatus.FAILED`，UI 渲染「发送失败，点击重试」+ 重发按钮，走 `onResend`。
+- 发送失败：用户消息标记为 `MessageStatus.FAILED`，可通过 `ChatIntent.RetryMessage` 重试。可重试的流式失败可保留已有回复，标记为 `STREAMING_PARTIAL`。
 - 软删除：`isDeleted = true`，气泡替换为「此消息已被删除」。
 
 ## 协议级（AG-UI）
-- `RUN_ERROR` 事件 → 错误卡片（红色 + 错误码徽章）；未闭合的消息标记为完成。
-- 工具调用失败 → `tool_error` 卡片（⚠️ + 错误信息）。
-- 未知事件 → 落入 `AgUiEvent.Unknown`，由 `handlerRegistry.unknownEventHandler` 兜底；保留 `rawEvent` 便于排查。
+- 宿主将 `RUN_ERROR` 转换为 `ChatStreamEvent.Failed(ChatError(...))`，并根据语义设置 `retryable`。
+- 工具失败和未知事件由宿主适配器处理；需要呈现的错误可映射为消息或卡片。
 
 ## Repository 级
 - 所有操作为 `suspend fun`，异常向上抛；调用方必须 try/catch 并转换为 UI 状态（loading / error）。

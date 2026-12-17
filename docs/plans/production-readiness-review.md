@@ -31,8 +31,8 @@ UI 清单）与当前仓库实现，按「必须补齐、应该增强、可以�
 
 | 生产组件需要的能力 | 当前状态 | 证据 | 结论 |
 |-----|-----|-----|-----|
-| 统一状态源 + UI 不持协议 | `ChatController` 为两套 UI 共享；AG-UI 转换在 `agui/` 层 | `ChatController.kt`、`ChatState.kt`、`feature-agui-protocol.md` | ✅ 保留 |
-| 消息状态机 | `SENDING / STREAMING / SENT / FAILED / CANCELLED`，有错误重试 | `ChatMessage.kt`、`ChatController.kt` | ✅ 基本符合 |
+| 统一状态源 + UI 不持协议 | `ChatController` 为两套 UI 共享；AG-UI 转换由宿主完成 | `ChatController.kt`、`ChatState.kt`、[Agent 流式数据接入](../design/feature-agui-protocol.md) | ✅ 保留 |
+| 消息状态机 | `SENDING / STREAMING / STREAMING_PARTIAL / SENT / FAILED / CANCELLED`，有错误重试 | `ChatMessage.kt`、`ChatController.kt` | ✅ 基本符合 |
 | 发送与恢复 | `queuedMessages` + `ChatConnectionState`，发送中/断线自动排队，恢复按序重发 | `ChatController.kt`、`ChatControllerStream.kt` | ✅ 已落地，协议层续传待接入 |
 | 流式渲染 | `TextDelta` / `ReplaceMessage` / `Completed` / `Failed`；失败保留文本并标记 `STREAMING_PARTIAL` | `ChatStreamEvent`、`ChatControllerStream.kt` | ✅ 已落地，幂等续传合并待接入 |
 | 滚动策略 | Compose 有 stable key、sticky-bottom、回底按钮、历史锚点 | `ChatMessageList.kt` | ✅ Compose 基本符合 |

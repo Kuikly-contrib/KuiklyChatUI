@@ -1,34 +1,24 @@
 ---
-last_updated: 2026-12-09
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
 
-# Feature: AG-UI 协议集成
-Status: ✅ Implemented
+# Agent 流式数据接入（含 AG-UI）
 
-## 目标
-对接 AG-UI（Agent-User Interaction Protocol）标准事件流，零侵入地让 Chat UI 消费任意合规 AI Agent 后端。
+KuiklyChatUI 1.2.9 提供通用的流式消息接口、Agent 卡片模型和渲染组件。宿主负责连接后端、解析 AG-UI 或自有协议，并将事件转换为 UI 模型。当前版本未发布 AG-UI 解析器、会话状态机或 Compose 适配器；旧文档中的 `AgUiEventParser`、`AgUiSession`、`AgUiComposeBridge` 和 `AgUiLlmProvider` 不是可调用的 SDK API。
 
-## 范围
-- 16 种标准事件 + Activity / Reasoning / Meta 扩展（sealed class `AgUiEvent`）。
-- `AgUiEventParser`：JSON / SSE 行解析，自动跳过空行与 `[DONE]`。
-- `AgUiSession`：事件状态机，产出 `ObservableList<ChatMessage>`。
-- `AgUiHandlerRegistry`：Activity / Custom / Meta 三类扩展点。
-- 传输无关：解析器只处理 JSON 事件对象，SSE/WebSocket 由调用方对接。
+## 映射到 ChatController
 
-## 验收
-- 流式文本逐字显示；工具调用参数分片不丢失；断线重连经 `MESSAGES_SNAPSHOT` 恢复；`RunError` → 失败气泡可重发。
-- 协议/状态机单测与官方规范对齐已完成。
-- Compose 接入层已提供 `AgUiComposeBridge`、`AgentCardComposeBridge` 和本地事件流 Demo；真实后端端到端联调仍待宿主注入 `AgUiLlmProvider` 后完成。
+1. 在 `ChatMessageSender` 中调用宿主的 Agent 客户端，返回 `Flow<ChatStreamEvent>`。宿主可以使用 `kuiklychat-ai` 的通用 SSE 解码能力；解码后的协议事件仍需要自行处理。
+2. 将文本增量（如 AG-UI 的 `TEXT_MESSAGE_CONTENT`）映射为 `ChatStreamEvent.TextDelta`，同一条回复使用同一个 `messageId`。
+3. 将需要展示的工具调用、思考摘要或计划转换为 `AgentCard`，包装成 `MessagePart.AgentCardContent`。流内可用 `ChatStreamEvent.ReplaceMessage` 更新一条完整消息；独立推送也可调用 `upsertExternalMessage`，两种方式都应使用稳定 ID。
+4. 运行结束发出 `ChatStreamEvent.Completed`，运行失败转换为 `ChatStreamEvent.Failed`。断线重连、`MESSAGES_SNAPSHOT` 的去重和快照合并由宿主处理；`ChatController` 的连接状态用于控制本地发送队列。
 
-## 非目标
-- 不绑定任何具体后端实现（通过 `ChatRepository` 接口接入）。
-- 不负责传输层连接管理（SSE/WebSocket 由宿主或调用方对接）。
-- 不直接提供 UI 组件（只产出 `ChatMessage` / `AgentCard` 模型）；Compose UI 通过 `chat/compose/adapter/` 接入，不在协议层依赖 UI。
+`ReplaceMessage` 替换整条消息：如果文本与卡片共享一个消息 ID，宿主需要在替换时保留已有正文。也可以为卡片使用独立消息 ID。`ChatScreen` 可用 `ChatScreenPreset.AGENT` 渲染 Agent 会话；完整卡片需要按[卡片接入说明](feature-agent-card-system.md#范围)注册 Renderer 或接入渲染组件。停止外部运行时通过 `ChatCallbacks.onStopGeneration` 通知宿主。
 
-## 依赖
-- 依赖被 `agentcard/` 与 `compose/adapter/` 使用。协议层不渲染 UI。
+## 验证边界
 
-## 相关
-`README.md`「AG-UI 协议集成」、`docs/api/chat-ui.md`。
+仓库中的 `AgUiScriptedScenarios` 提供示例数据，宣传站的流式 Markdown 使用本地文本。真实协议接入还应验证流结束、取消、错误、重连和重复事件。
+
+相关文档：[Controller API](../api/chat-ui.md#chatcontroller) · [Agent 卡片](feature-agent-card-system.md) · [AG-UI 官方事件规范](https://docs.ag-ui.com/concepts/events)。

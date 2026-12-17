@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-09-23
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
@@ -18,47 +18,22 @@ ChatMessageSender / ChatHistoryLoader
         └─ ChatScreen              → Kuikly Compose DSL
 ```
 
-## 2. AG-UI 协议流（文本 / 富卡片）
+## 2. Agent 流式数据（文本与卡片）
 
 ```
-后端 SSE / WebSocket
-        │  data: 行
-        ▼
-AgUiEventParser.parseEvent / parseSseData
+后端 SSE / WebSocket / LLM provider
         │
         ▼
-AgUiSession.dispatch
+宿主解析协议并映射事件
         │
         ▼
-List<ChatMessage>   或   AgentCard 列表
-        │
-        ├─ ChatController.replaceExternalMessages → ChatControllerSession / ChatScreen
-        └─ AgentCardList / ComposeAgentCardList
+ChatMessageSender → Flow<ChatStreamEvent> → ChatController → ChatScreen
 ```
 
-## 3. Compose-first Chat UI 流
-
-```text
-LlmProvider / EchoLlmProvider
-        │
-        ▼
-LlmChatAdapter ───────────────┐
-        │                      │
-        ▼                      │ AgUiComposeBridge
-ChatController                 │ AgentCardComposeBridge
-        │                      ▼
-        ├──────────────► MessagePart.AgentCardContent
-        ▼
-ChatState → ChatScreen → ChatMessageList / ChatComposer
-```
-
-- `LlmChatAdapter` 将历史消息和流式文本转换为 `ChatStreamEvent`。
-- `AgUiComposeBridge` 镜像结构化 AG-UI 消息；普通文本仍由 LLM Adapter 负责，避免重复渲染。
-- `AgentCardComposeBridge` 将 `AgUiCardSession` 的强类型 `AgentCard` 转换为 `MessagePart.AgentCardContent`（短期保留该 part，不要再往 Core 加卡片字段）。
-- `MessageRendererRegistry` 将自定义消息交给对应 Renderer，UI 不读取 AG-UI 事件。
-- `ChatComponentDemoPage`（`chat_component_demo`）用 `ChatController` + `ChatControllerSession` 做宿主演示。真实后端仍待宿主注入 `ChatMessageSender`。
+- 文本通过 `ChatStreamEvent.TextDelta` 增量更新；结构化卡片使用 `MessagePart.AgentCardContent`。
+- 流外接收的完整消息可通过 `upsertExternalMessage` 写入 Controller。自定义业务消息可通过 Builder 或 `MessageRendererRegistry` 渲染。
+- `kuiklychat-ai` 提供通用 LLM provider 和 SSE 解码；接入 AG-UI 时由宿主完成事件映射，见 [Agent 流式数据接入](../design/feature-agui-protocol.md)。
 
 ## 关键解耦点
-- 协议层产出 `ChatMessage` / `AgentCard`，UI 层只消费模型，不感知传输与协议细节。
-- Compose Core 与 Adapter 分离，Provider/AG-UI 的替换不改变 `ChatScreen`。
-- 断线重连：AG-UI `MESSAGES_SNAPSHOT` 仍由协议会话处理；Compose 快照同步 API 已预留，完整 UI 恢复验收待补齐。
+- UI 层只消费 Controller 状态与消息模型。更换传输或协议不需要更换 `ChatScreen`。
+- `ChatController` 按宿主传入的连接状态管理发送队列。重新建立连接和合并协议快照由宿主处理。

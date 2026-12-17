@@ -1,15 +1,15 @@
 # AGENTS.md
 
 ## 项目简介
-KuiklyChat 是一套基于 Kuikly（Kotlin Multiplatform）的跨端 Chat UI 组件库，内置 AG-UI 协议接入，可被 Android / iOS / 鸿蒙 / H5 / 小程序等宿主复用。
+KuiklyChat 是一套基于 Kuikly（Kotlin Multiplatform）的跨端 Chat UI 组件库。宿主可通过通用流式接口接入 AG-UI 或自有协议；支持的发布目标见 `README.md`。
 
-当前发布线是 **1.0.x**，当前版本是 `1.2.9`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
+当前版本是 `1.2.9`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
 
 ## 快速导航
 | 你想做什么 | 去哪里看 |
 |-----------|---------|
 | 了解模块构成、目录职责、使用方式 | `README.md`、`docs/api/host-integration.md`、`docs/api/usage.md`、`docs/api/chat-ui.md` |
-| 了解 AG-UI 协议设计 | `docs/design/feature-agui-protocol.md` |
+| 接入 AG-UI 或自有流式数据 | `docs/design/feature-agui-protocol.md` |
 | 新增/修改 Compose Chat SDK | `kuiklychat-compose/` + `kuiklychat-core/` |
 | 新增/修改消息卡片（Compose DSL 渲染层） | `kuiklychat-compose/src/commonMain/.../compose/agentcard/` |
 | 处理流式传输与 provider | `kuiklychat-ai/src/commonMain/.../kuiklyai/` |

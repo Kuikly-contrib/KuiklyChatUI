@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-09
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
@@ -11,22 +11,19 @@ Status: ✅ Implemented
 独立于会话页，用富卡片展示 AI Agent 的事件与状态（代码块、命令执行、文件编辑、工具调用、思考过程等）。
 
 ## 范围
-- 数据模型 `AgentCard`（sealed 子类）与构造器 `RichCardPayload`。
-- 双渲染层：`agentcard/`（共享模型 + Kuikly DSL 的 `AgentCardList`）与 `compose/agentcard/`（Compose 的 `ComposeAgentCardList`）。
-- `AgUiCardSession`：AG-UI 事件流自动映射为 `AgentCard` 列表。
-- 主题：`AgentCardTheme` / `ComposeCardTheme`。
-- 新 Compose Chat UI 接入：`AgentCardComposeBridge` 将强类型卡片包装为 `MessagePart.AgentCardContent`，由 `MessageRendererRegistry` 调用现有 `ComposeRenderCard`。
+- `kuiklychat-core` 提供共享的 `AgentCard` 模型。
+- 宿主将卡片包装为 `MessagePart.AgentCardContent`，通过 `ChatController` 写入消息。`ChatScreen` 默认只显示卡片类型占位；要展示完整卡片，为 `AGENT_CARD_RENDERER_KEY` 注册 `MessageRenderer`，或在自定义消息插槽中渲染。
+- `kuiklychat-compose` 提供 `compose.agent` 下的运行态组件，例如 `AgentRunProcessGroupSection` 与 `AgentInteractionDock`。旧 Kuikly DSL 渲染仅作兼容。
 
-## 新增卡片（三步 + 注册）
-1. `RichMessageKind` 增加常量；2. `RichCardPayload` 增加构造器；3. 实现 `MessageRendererFactory`；4. 注册到 `agUiRichRenderers()`（双渲染层都要）。
+## 自定义业务卡片
+
+业务数据可以放在 `MessagePart.Custom` 中，通过 `ChatMessageBuilders.customMessageBuilder` 渲染。走 Builder 时，应为此类消息避开整条消息的 fallback renderer，例如传 `MessageRendererRegistry.Empty`。新增 SDK 卡片使用共享模型，并只在当前维护的 Compose UI 中添加渲染。
 
 ## 非目标
 - 不替代 `ChatControllerSession` / `ChatScreen` 的普通消息渲染。
-- 不做后端协议解析（由 `agui` 负责事件 → `AgentCard` 映射）。
+- 协议解析与事件到 `AgentCard` 的映射由宿主负责。
 - 不处理传输层。
 
-## 依赖
-- `feature-agui-protocol`（✅ 已实现）：`AgUiCardSession` 将 AG-UI 事件流映射为 `AgentCard`。
-
 ## 相关
-`README.md`「Agent 卡片」。卡片渲染和会话页分开：DSL 用 `AgentCardList`，Compose 用 `ComposeAgentCardList`。
+
+[Agent 流式数据接入](feature-agui-protocol.md) · [消息渲染 API](../api/chat-ui.md#message-model-9-variants--builders-dispatch)。

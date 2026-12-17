@@ -52,5 +52,5 @@ status: active
 
 ## 备注
 
-- 真实生产 AG-UI 网络联调不在 Phase 1–3 范围；使用 `ScriptedSseLlmTransport` + `AgUiLlmProvider` 完成端到端验收。
+- 本地脚本演示用于检查 UI；真实网络验收需要按 [Agent 流式数据接入](../design/feature-agui-protocol.md) 接入宿主协议适配器后执行。
 - IME `Send` action 依赖 Kuikly Compose 键盘 API，当前以点击发送按钮为主路径。

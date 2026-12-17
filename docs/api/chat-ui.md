@@ -1,12 +1,12 @@
 ---
-last_updated: 2026-11-17
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
 
 # KuiklyChat UI — API Reference
 
-> Assumptions: this is a Kotlin library, not an HTTP service. There is no base URL, bearer token, or REST route in the source. The sections below are public entry points taken from the current source. Base version `1.2.9` comes from `gradle.properties` (`MAVEN_VERSION`); it is a release line, not a binary ABI guarantee.
+> This reference covers the Kotlin SDK's current entry points. The base version `1.2.9` comes from `gradle.properties` (`MAVEN_VERSION`) and does not imply a binary ABI guarantee.
 >
 > Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.2.9-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.2.9-2.1.21`. HarmonyOS uses `1.2.9-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
@@ -24,6 +24,8 @@ owner: @kuikly-chat-team
   - [ChatWelcomeState](#chatwelcomestate)
 - [Kuikly Compose DSL](#kuikly-compose-dsl)
   - [ChatScreen](#chatscreen)
+  - [Message Model & Builders](#message-model-9-variants--builders-dispatch)
+  - [Compose IM](#compose-im)
   - [ChatAgentComposer](#chatagentcomposer)
   - [ChatLiquidGlass](#chatliquidglass)
 - [ChatMessage](#chatmessage)
@@ -57,6 +59,7 @@ Creates the session state, optional send pipeline, and optional history loader.
 | `initialMessages` | argument | `List<ChatMessage>` | no | Seed list. Default `emptyList()`. |
 | `assistantUser` | argument | `ChatUser` | no | Author of streamed replies. Default `ChatUser("assistant", "Assistant")`. |
 | `clock` | argument | `ChatClock` | no | Timestamps. Default `ChatClock.System`. |
+| `logger` | argument | `ChatLogger?` | no | Optional structured logger. Default `null`. |
 
 **Responses**
 
@@ -80,7 +83,7 @@ val controller = ChatController(
 
 ### sendText
 
-Sends a trimmed text message. Returns `false` when the text is empty or a send is already in progress.
+Accepts a trimmed text message. With a sender configured, messages submitted during another send or while disconnected are queued in submission order.
 
 **Parameters**
 
@@ -92,8 +95,8 @@ Sends a trimmed text message. Returns `false` when the text is empty or a send i
 
 | Result | Description |
 |--------|-------------|
-| `true` | Message appended. Sender flow starts when `sender` is set. |
-| `false` | Empty text, or `state.isSending` is already true. |
+| `true` | Message appended and sent or queued. Without a sender, it is marked sent locally. |
+| `false` | Text is blank or the controller has been disposed. |
 
 ```kotlin
 controller.sendText("今晚吃什么")
@@ -109,6 +112,8 @@ Same as `sendText`, plus attachments.
 |------|----|------|----------|-------------|
 | `rawText` | argument | `String` | yes | May be empty when `attachments` is not. |
 | `attachments` | argument | `List<MessagePart.Attachment>` | no | Image or file parts. Default `emptyList()`. |
+
+The overload with `replyTo: QuotedPreview?` preserves the quote in the submitted message and on retry. Attachment validation can also cause `sendMessage` to return `false`.
 
 ```kotlin
 controller.sendMessage("看看这张图", listOf(attachment))
@@ -253,6 +258,11 @@ Compose entry bound to the same `ChatController`. Two overloads exist: one witho
 | `mediaConfig` | argument | `ChatMediaConfig` | no | Default `ChatMediaConfig.Default`. |
 | `textRenderConfig` | argument | `ChatTextRenderConfig` | no | Default `ChatTextRenderConfig.Default`. |
 | `rendererRegistry` | argument | `MessageRendererRegistry` | no | Default `defaultChatRendererRegistry()`. |
+| `listState` | argument | `LazyListState` | no | Defaults to a list state remembered for this controller. |
+| `conversationKey` | argument | `String` | no | Identity of the displayed room. Default empty string. |
+| `isLoadingInitial` / `loadingEarlier` | argument | `Boolean` | no | Host-provided loading flags. Both default to `false`. |
+| `preset` | argument | `ChatScreenPreset` | no | Defaults to `config.preset`. Use `AGENT` for Agent chat. |
+| `im` | argument | `ChatImConfig?` | no | Optional IM configuration; `ChatImScreen` is the dedicated IM entry. |
 
 ```kotlin
 ChatScreen(
@@ -276,10 +286,11 @@ Following Flyer Chat (`flutter_chat_core` + `flutter_chat_ui`), `kuiklychat-core
 | `VIDEO` | `MessagePart.Attachment` (`video/*`) | `videoMessageBuilder` | Empty (renders nothing) | Host-injected (reference: `ChatDefaultMessageBuilders.Video`) |
 | `AUDIO` | `MessagePart.Attachment` (`audio/*`) | `audioMessageBuilder` | Empty (renders nothing) | Host-injected (reference: `ChatDefaultMessageBuilders.Audio`) |
 | `SYSTEM` | `MessagePart.SystemNotice` | `systemMessageBuilder` | Empty (renders nothing) | `ChatDefaultMessageBuilders.System` |
-| `CUSTOM` | `MessagePart.Custom` / `AgentCardContent` / `Location` | `customMessageBuilder` / `locationMessageBuilder` | `MessageRendererRegistry` or `unsupportedMessageBuilder` | Host-injected (`locationMessageBuilder` / `MessageRenderer`) |
+| `CUSTOM` | `MessagePart.Custom` / `AgentCardContent` / `Location` | `customMessageBuilder` / `locationMessageBuilder` | Registry first; otherwise a placeholder for `Custom` or `AgentCardContent`, and no content for `Location` | Host-injected (`locationMessageBuilder` / `MessageRenderer`) |
 | `UNSUPPORTED` | `MessagePart.Unsupported` (or empty `parts`) | `unsupportedMessageBuilder` | Built-in unsupported notice | — |
 
 - Use `ChatDefaultMessageBuilders.standard()` to opt into the official image, file, and system notice renderers in one line; audio, video, location, and custom cards are injected by the host as needed.
+- A matching `MessageRendererRegistry` entry or its fallback handles the whole message before per-part Builders run. To render `MessagePart.Custom` with `customMessageBuilder`, pass `MessageRendererRegistry.Empty` or a registry with no matching renderer or fallback. To render an `AgentCardContent` message through the registry, register a renderer under `AGENT_CARD_RENDERER_KEY`.
 - Outer message chrome (avatar, grouping spacing, time/read status, tap/long-press/swipe-to-reply gestures, reactions, quote/pin banners, and `leading/trailing/top/bottom/header` slots) is always wrapped by `ChatMessageRow`.
 
 ```kotlin
@@ -306,7 +317,7 @@ ChatScreen(
 
 | Capability | Behaviour |
 |---|---|
-| Message menu | Long-press, or the accessibility action, opens a bottom sheet with quick reactions, reply, copy, edit, pin, forward, recall, delete and host `extraActions`. An entry appears only when its `ChatImActions` callback is set. Recall asks for confirmation and honours `canRecall`. |
+| Message menu | Long-press or the accessibility action opens an anchored popover by default. A bottom-sheet style is also available. Reply is built in for sent messages; copy requires `ChatCallbacks.onCopyToClipboard`. Reactions, edit, pin, forward, recall, delete and additional actions depend on the host callbacks and message state. Recall asks for confirmation and honours `canRecall`. |
 | Quoted reply | The quote reaches `ChatMessageSender` as `replyToId` and `quotedPreview` and survives retry. Tapping a quote scrolls to and highlights the original; quotes outside loaded history go to `onQuoteClick`. |
 | Edit | Edit loads the text into the composer under an edit banner. Sending calls `onEditMessage(message, newText)` and restores the earlier draft. |
 | Reactions | Chips wrap below the bubble. Own reactions are highlighted and tappable. |
@@ -376,8 +387,8 @@ Package: `com.tencent.kuiklybase.chat.compose.core`.
 |-------|------|-------------|
 | `id` | `String` | Stable id. |
 | `author` | `ChatUser` | `id`, `name`, `avatar`. |
-| `parts` | `List<MessagePart>` | `Text`, `Attachment`, `AgentCardContent`, `Custom`, `SystemNotice`. |
-| `status` | `MessageStatus` | `SENDING`, `STREAMING`, `SENT`, `FAILED`, `CANCELLED`. |
+| `parts` | `List<MessagePart>` | `Text`, `TextStream`, `Attachment`, `Location`, `AgentCardContent`, `Custom`, `SystemNotice`, `Unsupported`. |
+| `status` | `MessageStatus` | `SENDING`, `STREAMING`, `STREAMING_PARTIAL`, `SENT`, `FAILED`, `CANCELLED`. |
 | `createdAt` | `Long` | Epoch millis. |
 | `replyToId` | `String?` | Referenced message id. |
 | `metadata` | `Map<String, String>` | Host-owned metadata. |
@@ -387,7 +398,7 @@ Package: `com.tencent.kuiklybase.chat.compose.core`.
 | `isEdited` / `isDeleted` / `isPinned` | `Boolean` | Message state flags. |
 | `readBy` | `List<String>` | User ids that have read the message. |
 | `quotedPreview` | `QuotedPreview?` | Cached quoted-message preview. |
-| `text` | `String` | Joined `MessagePart.Text` values. Not a constructor argument. |
+| `text` | `String` | Joined `Text` and `TextStream` values. Not a constructor argument. |
 
 ```kotlin
 ChatMessage(
@@ -417,4 +428,4 @@ Each entry is declared in the current source and gated by `explicitApi()`; the k
 
 ## Complete Public Surface
 
-`scripts/public-api-baseline.txt` is the authoritative, machine-checked index of all 239 top-level public declarations in the `core`, `compose`, `compat`, and `ai` `commonMain` source sets. `bash scripts/check-public-api.sh` compares the current source against this baseline and fails on added or removed declarations. Generated Dokka / ABI output is not configured yet, so this text baseline plus the KDoc in source is the current API reference; it is not a binary compatibility guarantee.
+`scripts/public-api-baseline.txt` is the machine-checked index of top-level public declarations in the `core`, `compose`, `compat`, and `ai` `commonMain` source sets. `bash scripts/check-public-api.sh` compares the current source against this baseline and fails on added or removed declarations. Refer to the source and its KDoc for complete signatures and member behaviour. This text baseline is not a binary compatibility guarantee.

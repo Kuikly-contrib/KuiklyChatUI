@@ -1,12 +1,10 @@
----
-last_updated: 2026-07-27
-status: draft
-owner: @kuikly-chat-team
----
+# last_updated: 2026-12-17
+# status: archived
+# owner: @kuikly-chat-team
 
-# AG-UI 协议 API 规范（概要）
-# 详见 https://docs.ag-ui.com/concepts/events
-# 本文件为 KuiklyChat 消费端的契约摘要，非完整服务端规范。
+# 历史 AG-UI 接入草稿；不是 KuiklyChatUI 1.2.9 的 API 契约。
+# 协议以 https://docs.ag-ui.com/concepts/events 为准。
+# 现行宿主接入见 docs/design/feature-agui-protocol.md。
 
 openapi: 3.0.3
 info:

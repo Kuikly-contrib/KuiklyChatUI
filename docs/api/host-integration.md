@@ -1,16 +1,16 @@
 ---
-last_updated: 2026-11-17
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
 
 # 宿主按需接入（1.2.9）
 
-当前发布线是 **1.0.x**，本次版本为 `1.2.9`。宿主按模块坐标接入；public keep-set 是文本基线，不是 binary ABI 承诺。
+当前版本为 `1.2.9`。宿主按模块坐标接入；public keep-set 是文本基线，不是 binary ABI 承诺。
 
 版本坐标：`1.2.9-2.1.21`（标准平台）/ `1.2.9-2.0.21-KBA-010`（鸿蒙）。patch 号依据已发布版本递增，以 `gradle.properties` 的 `MAVEN_VERSION` + Kotlin 版本为准。构件上传到外网 `kuikly-open`，宿主通过 Nexus 映射地址解析。
 
-以下 Markdown 坐标是 ChatUI 模块的内部实现依赖，会随 `kuiklychat-compose` / `kuiklychat-compat` 的 POM / Gradle module 自动传递，宿主不要手写：标准平台 `com.tencent.kuiklybase:markdown:0.4.5`，鸿蒙 `0.4.5-ohos`，Kuikly DSL `com.tencent.kuiklybase:KuiklyMarkdown:1.0.6-2.1.21`。发布模块不得再携带 `*-internal*` 依赖。
+Markdown 依赖由 ChatUI 自动传递，宿主无需直接声明：Compose 使用 `com.tencent.kuiklybase:markdown`（标准平台 `0.4.5`，鸿蒙 `0.4.5-ohos`）；Kuikly DSL 使用 `com.tencent.kuiklybase:KuiklyMarkdown`（标准平台 `1.0.6-2.1.21`，鸿蒙 `1.0.6-2.0.21-ohos`）。
 
 ## 选模块
 
@@ -30,6 +30,20 @@ owner: @kuikly-chat-team
 
 ## 标准平台
 
+在宿主启用的 `settings.gradle.kts` 中合并仓库配置；已有的仓库与 Gradle 插件配置继续保留。
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://mirrors.tencent.com/nexus/repository/maven-tencent/") }
+    }
+}
+```
+
+在已有的 Kuikly Compose 宿主共享模块的 `build.gradle.kts` 中添加依赖：
+
 ```kotlin
 kotlin {
     sourceSets {
@@ -41,9 +55,8 @@ kotlin {
                 // 只要 Kuikly DSL 会话页时改用：
                 // implementation("com.tencent.kuiklybase:kuiklychat-compat:1.2.9-2.1.21")
 
-                // KuiklyAI / Android 原生能力按需追加：
+                // KuiklyAI 按需追加：
                 // implementation("com.tencent.kuiklybase:kuiklychat-ai:1.2.9-2.1.21")
-                // implementation("com.tencent.kuiklybase:KuiklyChatAndroid:1.2.9-2.1.21")
 
                 // Preview / Mock 必须显式写：
                 // implementation("com.tencent.kuiklybase:kuiklychat-testing:1.2.9-2.1.21")
@@ -53,7 +66,9 @@ kotlin {
 }
 ```
 
-鸿蒙把版本换成 `1.2.9-2.0.21-KBA-010`，Maven 仓库与 `README.md` 鸿蒙段相同。
+Android 宿主须在 `gradle.properties` 设置 `android.useAndroidX=true`。Android 原生缓存按需在 Android 应用模块的 `dependencies` 或 KMP 模块的 `androidMain.dependencies` 添加 `implementation("com.tencent.kuiklybase:KuiklyChatAndroid:1.2.9-2.1.21")`。
+
+鸿蒙使用相同的 Maven 仓库，将 KMP 模块的版本换成 `1.2.9-2.0.21-KBA-010`。如果项目使用单独的 settings 文件（本仓库为 `settings.ohos.gradle.kts`），请把仓库配置放在实际启动构建时启用的文件中。
 
 本地工程：`implementation(project(":kuiklychat-compose"))` 等同替换即可。
 

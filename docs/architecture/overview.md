@@ -1,25 +1,23 @@
 ---
-last_updated: 2026-09-23
+last_updated: 2026-12-17
 status: active
 owner: @kuikly-chat-team
 ---
 
 # 系统架构概览
 
-KuiklyChat 拆成可按需依赖的 KMP 库（0.x experimental）。`:KuiklyChat` 只是不含 testing 的过渡伞。
+KuiklyChat 1.2.9 由可按需依赖的 KMP 模块和 Android 原生缓存模块组成。
 
 ## 发布模块
 
 | 模块 | 职责 |
 |------|------|
 | `:kuiklychat-core` | 单一 `ChatMessage` + `MessagePart`、`ChatController`、共享 `AgentCard` 模型 |
-| `:kuiklychat-compose` | Compose `ChatScreen` / 列表 / slots |
-| `:kuiklychat-compat` | Kuikly DSL `ChatControllerSession` / `ChatDockComposer` / channel |
-| `:kuiklychat-agui` | AG-UI 协议与 adapter |
-| `:kuiklychat-agentcard` | 双 DSL 卡片**渲染**（模型在 core） |
-| `:kuiklychat-ai` | KuiklyAI |
+| `:kuiklychat-compose` | 主维护 UI：`ChatScreen` / `ChatImScreen`、插槽和 Agent 卡片渲染 |
+| `:kuiklychat-compat` | 已冻结的 Kuikly DSL 会话页、输入区和频道组件 |
+| `:kuiklychat-ai` | LLM provider、传输抽象与 SSE 解码 |
 | `:kuiklychat-testing` | Preview / Mock，显式依赖 |
-| `:KuiklyChat` | 过渡伞（`api()` 上表除 testing） |
+| `:KuiklyChatAndroid` | Android 原生缓存 |
 
 宿主接入见 [`docs/api/host-integration.md`](../api/host-integration.md)。
 
@@ -31,22 +29,17 @@ KuiklyChat 拆成可按需依赖的 KMP 库（0.x experimental）。`:KuiklyChat
 | 会话编排层 | `chat/session/controller/`（compat） | `ChatControllerSession`，绑定 `ChatController` |
 | Compose Chat UI Core | `chat/compose/core/`（core） | `ChatState`、`ChatIntent`、`ChatController`、消息模型 |
 | Compose Chat UI | `chat/compose/ui/`（compose） | `ChatScreen`、消息列表、气泡、Composer 和 Slots |
-| Compose 适配层 | `chat/compose/adapter/`（agui） | LLM、AG-UI、AgentCard 边界转换 |
-| 协议层 | `chat/agui/`（agui） | AG-UI 事件协议、解析、状态机 |
-| 富卡片层 | `chat/agentcard/` `chat/compose/agentcard/`（agentcard 渲染 + core 模型） | 双 DSL 渲染，一套 `AgentCard` |
+| 数据接入 | `chat/kuiklyai/`（ai）与宿主适配器 | Provider 和网络协议由宿主接入并转换成 Core 消息和事件 |
+| 富卡片层 | `chat/agentcard/`（core 模型）、`chat/compose/agentcard/`（Compose 渲染） | 共用 `AgentCard` 模型，新卡片在 Compose 实现 |
 | 频道 | compat 的 `channel/` | `ChatChannelList` 等列表 UI，不是第二套会话页 |
-| Preview | testing 的 `ChatPreviewData` | 不进伞形 |
+| Preview | testing 的 `ChatPreviewData` | 独立依赖 |
 
 ## 依赖方向
 
 ```text
-按需宿主 → kuiklychat-compose / kuiklychat-compat / …
-旧宿主   → :KuiklyChat（伞，不含 testing）
-
-Kuikly DSL  → session → bubble / composer → core.ChatMessage
-Compose     → compose/ui → compose/core
-                              ↑
-            compose/adapter ← agui / kuiklyai / AgentCard 渲染
+Compose 宿主 → kuiklychat-compose → kuiklychat-core
+存量 DSL 宿主 → kuiklychat-compat → kuiklychat-core / kuiklychat-ai
+可选数据源 → 宿主适配器 → ChatMessageSender / ChatHistoryLoader
 ```
 
-双 DSL 是产品选择。债务是两套消息模型，已经拆掉。`MessagePart.AgentCardContent` 短期可接受，不要再加深。
+两套 UI 共用 `ChatMessage` 和 `ChatController`。新交互与卡片只在 Compose 迭代。
