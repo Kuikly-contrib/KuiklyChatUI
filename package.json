@@ -4,6 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "npm --prefix kuikly-chat-website ci && npm --prefix kuikly-chat-website run build",
+    "start": "node src/app.js",
     "serve": "node static_server/serve/index.js",
     "server": "node static_server/serve/index.js"
   },

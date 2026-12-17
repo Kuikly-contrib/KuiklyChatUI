@@ -17,6 +17,9 @@ npm run lint
 node scripts/visual-check.mjs
 ```
 
+生产部署使用 `npm run build` 构建，然后使用 `npm start` 启动标准库 HTTP 服务。
+如果托管平台默认执行 `node src/app.js`，根目录和本目录都提供了兼容入口；服务会监听平台注入的 `PORT`，默认监听 `0.0.0.0`。健康检查地址为 `/healthz`。
+
 浏览器验收依赖 `@playwright/test`，首次运行前执行 `npx playwright install chromium`。
 
 ## 内容结构

@@ -11,6 +11,8 @@
 /androidApp/local.properties
 *.so
 *.js
+!src/app.js
+!kuikly-chat-website/src/app.js
 node_modules
 Pods
 Pods/*
