@@ -204,10 +204,10 @@ internal fun ChatMessageList(
     val pullToRefreshActive = canPullLoadEarlier && (wantPullToRefresh || keepPullToRefreshMounted)
     val topHeaderCount = if (pullToRefreshActive) 2 else 1
 
-    MaintainLoadEarlierScrollAnchor(
+    val isRestoringPrependAnchor = MaintainLoadEarlierScrollAnchor(
         listState = listState,
+        conversationKey = conversationKey,
         messages = messages,
-        effectiveLoadingEarlier = effectiveLoadingEarlier,
         topHeaderCount = topHeaderCount,
         anchorBridge = callbacks.visibleContentAnchorBridge,
     )
@@ -231,8 +231,10 @@ internal fun ChatMessageList(
         initialRevealReady = initialRevealReady,
         hasMoreEarlier = state.hasMoreEarlier,
         messageCount = messages.size,
+        oldestMessageId = messages.firstOrNull()?.id,
         effectiveLoadingEarlier = effectiveLoadingEarlier,
         effectiveLoadingInitial = effectiveLoadingInitial,
+        isRestoringPrependAnchor = isRestoringPrependAnchor,
         pullToRefreshActive = pullToRefreshActive,
         userScrolledSinceOpen = revealState.userScrolledSinceOpen,
         config = config,

@@ -24,18 +24,24 @@ private const val DISPLAY_CLOCK_TICK_MS = 60_000L
 /**
  * Pure decision helper for forward-layout LazyColumn earlier-history mounting.
  *
+ * - Strictly requires active upward movement (or a prior upward entry into the prefetch zone)
+ *   so restarting the effect after a prepend or pausing at index 0 never cascades across all pages.
+ * - Blocks all triggers while [isRestoringAnchor] is true so the viewport settles back on the
+ *   pre-prepend message before another page can be requested.
  * - When [deferDuringScroll] is true and the list is scrolling, mounting waits until scroll
- *   settles unless the viewport is within [immediateThreshold] of the top edge.
- * - When [deferDuringScroll] is false, mounting fires immediately as soon as the user scrolls
- *   up into [prefetchThreshold] (pairing with Kuikly's built-in key anchoring for >= 1 items).
+ *   settles unless the viewport is within [immediateThreshold] of the top edge or at absolute top.
  */
 internal fun shouldTriggerEarlierMount(
     firstVisibleItemIndex: Int,
     previousFirstVisibleItemIndex: Int,
+    firstVisibleScrollOffset: Int = 0,
+    previousFirstVisibleScrollOffset: Int = firstVisibleScrollOffset,
+    loadEarlierThresholdPx: Int = 120,
     userScrolledSinceOpen: Boolean,
     hasMoreEarlier: Boolean,
     loadingEarlier: Boolean,
     isLoadingInitial: Boolean,
+    isRestoringAnchor: Boolean = false,
     messageCount: Int,
     prefetchThreshold: Int,
     immediateThreshold: Int,
@@ -43,16 +49,25 @@ internal fun shouldTriggerEarlierMount(
     scrolledUpNearTop: Boolean,
     deferDuringScroll: Boolean,
 ): Boolean {
-    if (!userScrolledSinceOpen || !hasMoreEarlier || loadingEarlier || isLoadingInitial || messageCount <= 0) {
+    if (!userScrolledSinceOpen || !hasMoreEarlier || loadingEarlier || isLoadingInitial ||
+        isRestoringAnchor || messageCount <= 0
+    ) {
         return false
+    }
+    val movedUp = firstVisibleItemIndex < previousFirstVisibleItemIndex ||
+        (firstVisibleItemIndex == previousFirstVisibleItemIndex &&
+            firstVisibleScrollOffset < previousFirstVisibleScrollOffset)
+    val atAbsoluteTop = firstVisibleItemIndex == 0 &&
+        firstVisibleScrollOffset <= loadEarlierThresholdPx.coerceAtLeast(0)
+    if (atAbsoluteTop && (movedUp || scrolledUpNearTop)) {
+        return true
     }
     if (firstVisibleItemIndex > prefetchThreshold.coerceAtLeast(0)) return false
     if (!deferDuringScroll) {
-        return firstVisibleItemIndex < previousFirstVisibleItemIndex
+        return movedUp
     }
     return if (isScrollInProgress) {
-        firstVisibleItemIndex <= immediateThreshold.coerceAtLeast(0) &&
-            firstVisibleItemIndex < previousFirstVisibleItemIndex
+        firstVisibleItemIndex <= immediateThreshold.coerceAtLeast(0) && movedUp
     } else {
         scrolledUpNearTop && firstVisibleItemIndex <= previousFirstVisibleItemIndex
     }
@@ -87,8 +102,10 @@ internal fun ChatEarlierPrefetchEffect(
     initialRevealReady: Boolean,
     hasMoreEarlier: Boolean,
     messageCount: Int,
+    oldestMessageId: String?,
     effectiveLoadingEarlier: Boolean,
     effectiveLoadingInitial: Boolean,
+    isRestoringPrependAnchor: Boolean,
     pullToRefreshActive: Boolean,
     userScrolledSinceOpen: Boolean,
     config: ChatScreenConfig,
@@ -97,6 +114,7 @@ internal fun ChatEarlierPrefetchEffect(
 ) {
     val latestPrefetch by rememberUpdatedState(onPrefetchEarlier)
     val latestLoad by rememberUpdatedState(onLoadEarlier)
+    var lastTriggeredOldestId by remember(controller, conversationKey) { mutableStateOf<String?>(null) }
 
     // Warm up one off-screen history page shortly after the initial viewport settles.
     LaunchedEffect(conversationKey, initialRevealReady, hasMoreEarlier, effectiveLoadingInitial, messageCount > 0) {
@@ -114,8 +132,10 @@ internal fun ChatEarlierPrefetchEffect(
         initialRevealReady,
         hasMoreEarlier,
         messageCount,
+        oldestMessageId,
         effectiveLoadingEarlier,
         effectiveLoadingInitial,
+        isRestoringPrependAnchor,
         pullToRefreshActive,
         userScrolledSinceOpen,
         config.prefetchEarlierIndexThreshold,
@@ -124,12 +144,14 @@ internal fun ChatEarlierPrefetchEffect(
         config.loadEarlierThresholdPx,
     ) {
         if (pullToRefreshActive || !initialRevealReady || !hasMoreEarlier ||
-            effectiveLoadingEarlier || effectiveLoadingInitial || messageCount <= 0
+            effectiveLoadingEarlier || effectiveLoadingInitial || isRestoringPrependAnchor || messageCount <= 0
         ) {
             return@LaunchedEffect
         }
         var previousFirstVisible = listState.firstVisibleItemIndex
+        var previousScrollOffset = listState.firstVisibleItemScrollOffset
         var scrolledUpNearTop = false
+        var observedInitialPosition = false
         val threshold = config.prefetchEarlierIndexThreshold.coerceAtLeast(0)
         snapshotFlow {
             Triple(
@@ -138,20 +160,36 @@ internal fun ChatEarlierPrefetchEffect(
                 listState.isScrollInProgress,
             )
         }.distinctUntilChanged().collect { (firstVisible, scrollOffset, inProgress) ->
-            if (firstVisible < previousFirstVisible && firstVisible <= threshold) {
+            if (!observedInitialPosition) {
+                observedInitialPosition = true
+                previousFirstVisible = firstVisible
+                previousScrollOffset = scrollOffset
+                if (firstVisible > threshold) {
+                    lastTriggeredOldestId = null
+                }
+                return@collect
+            }
+            val movedUp = firstVisible < previousFirstVisible ||
+                (firstVisible == previousFirstVisible && scrollOffset < previousScrollOffset)
+            if (movedUp && firstVisible <= threshold) {
                 scrolledUpNearTop = true
                 latestPrefetch()
             } else if (firstVisible > threshold) {
                 scrolledUpNearTop = false
+                lastTriggeredOldestId = null
             }
-            val atAbsoluteTop = firstVisible == 0 && scrollOffset <= config.loadEarlierThresholdPx
-            val shouldMount = (atAbsoluteTop && userScrolledSinceOpen) || shouldTriggerEarlierMount(
+            val alreadyTriggeredThisFrontier = oldestMessageId != null && oldestMessageId == lastTriggeredOldestId
+            val shouldMount = !alreadyTriggeredThisFrontier && shouldTriggerEarlierMount(
                 firstVisibleItemIndex = firstVisible,
                 previousFirstVisibleItemIndex = previousFirstVisible,
+                firstVisibleScrollOffset = scrollOffset,
+                previousFirstVisibleScrollOffset = previousScrollOffset,
+                loadEarlierThresholdPx = config.loadEarlierThresholdPx,
                 userScrolledSinceOpen = userScrolledSinceOpen,
                 hasMoreEarlier = hasMoreEarlier,
                 loadingEarlier = effectiveLoadingEarlier,
                 isLoadingInitial = effectiveLoadingInitial,
+                isRestoringAnchor = isRestoringPrependAnchor,
                 messageCount = messageCount,
                 prefetchThreshold = threshold,
                 immediateThreshold = config.immediateMountIndexThreshold,
@@ -160,8 +198,10 @@ internal fun ChatEarlierPrefetchEffect(
                 deferDuringScroll = config.deferPrependDuringScroll,
             )
             previousFirstVisible = firstVisible
+            previousScrollOffset = scrollOffset
             if (shouldMount) {
                 scrolledUpNearTop = false
+                lastTriggeredOldestId = oldestMessageId
                 latestLoad()
             }
         }
