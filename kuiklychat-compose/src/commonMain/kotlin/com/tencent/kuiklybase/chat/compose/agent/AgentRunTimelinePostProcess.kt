@@ -40,9 +40,18 @@ internal fun AgentDisplayGroup.enforceHistoricalCollapse(
     if (autoCollapsed || processRecords.isEmpty()) return this
     if (foldState.viewMode == AgentFoldViewMode.VERBOSE) return this
     if (state == AgentDisplayRunState.ACTIVE || warning != null || observationLost || cancelRequested) return this
-    if (runId != null && (runId == activeRunId || runId == lastRunId)) return this
+    if (lastRunId.isNullOrBlank()) return this
+    val rid = runId?.takeIf { it.isNotBlank() } ?: return this
+    if (rid == activeRunId || rid == lastRunId) return this
+    val abnormal = outcome in setOf(
+        AgentRunOutcome.FAILED,
+        AgentRunOutcome.CANCELLED,
+        AgentRunOutcome.INTERRUPTED,
+        AgentRunOutcome.UNKNOWN,
+    )
+    if (abnormal) return this
     val hasPending = allRecords.any { rec ->
-        rec.runId == runId &&
+        rec.runId == rid &&
             rec.kind == AgentCardKind.INTERACTION &&
             rec.interaction?.state in setOf(AgentInteractionState.PENDING, AgentInteractionState.CONTINUED)
     }

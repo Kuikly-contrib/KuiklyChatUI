@@ -95,7 +95,7 @@ public fun ChatAgentComposer(
         state.messages.any { msg ->
             msg.outgoing &&
                 msg.status == com.tencent.kuiklybase.chat.compose.core.MessageStatus.FAILED &&
-                (msg.metadata["error"] == rawError.message || msg.metadata["coflow_outgoing_error"] == rawError.message)
+                (msg.metadata["error"] == rawError.message || msg.metadata.values.any { it == rawError.message })
         }
     val sessionError = if (errorAlreadyOnBubble) null else rawError
 

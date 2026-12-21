@@ -170,11 +170,13 @@ internal fun ChatMessageList(
     val currentOnAtBottomChanged by rememberUpdatedState(callbacks.onAtBottomChanged)
     val latestLoadingInitial by rememberUpdatedState(effectiveLoadingInitial)
     val latestMessageCount by rememberUpdatedState(messages.size)
+    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
+    val latestHasScrolledInitialBottom by rememberUpdatedState(hasScrolledInitialBottom)
     LaunchedEffect(controller, conversationKey, listState) {
         snapshotFlow {
-            initialRevealReady &&
+            latestInitialRevealReady &&
                 !latestLoadingInitial &&
-                (latestMessageCount == 0 || hasScrolledInitialBottom) &&
+                (latestMessageCount == 0 || latestHasScrolledInitialBottom) &&
                 scrollState.isNearBottom(thresholdPx = 48)
         }.distinctUntilChanged().collect { atBottom ->
             currentOnAtBottomChanged?.invoke(atBottom)

@@ -69,7 +69,6 @@ internal fun chatMarkdownStyle(
 ): ChatMarkdownStyle {
     val isDarkTheme = theme.isDarkTheme
     val isDarkBubble = isMine && theme.outgoingTextColor == 0xFFFFFFFF
-    val isDarkSurface = isDarkTheme || isDarkBubble
     val textColor = Color(if (isMine) theme.outgoingTextColor else theme.incomingTextColor)
     val linkColor = Color(if (isDarkBubble && !isDarkTheme) 0xFFE0E7FF else theme.accentColor)
     val bodyFontSize = maxOf(14f, theme.fontSize)

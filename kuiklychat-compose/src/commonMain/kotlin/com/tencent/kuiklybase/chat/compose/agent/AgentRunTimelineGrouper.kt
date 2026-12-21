@@ -280,7 +280,8 @@ public object AgentRunTimelineGrouper {
                     if (group.isExpanded && group.processRecords.isNotEmpty()) {
                         val showAll = group.groupId in foldState.expandedAllRuns ||
                             group.processRecords.size <= INITIAL_VISIBLE_PROCESS_ITEMS
-                        val showTail = state == AgentDisplayRunState.ACTIVE || finalAnswerRecordId == null
+                        val showTail = state == AgentDisplayRunState.ACTIVE ||
+                            (finalAnswerRecordId == null && group.processHint == null)
                         val visibleProcess = when {
                             showAll -> group.processRecords
                             showTail -> group.processRecords.takeLast(INITIAL_VISIBLE_PROCESS_ITEMS)

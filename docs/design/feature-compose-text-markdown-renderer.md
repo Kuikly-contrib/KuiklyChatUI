@@ -8,7 +8,7 @@ owner: @kuikly-chat-team
 
 ## Status: ✅ Implemented
 
-> 本文主体记录首期渲染设计。1.3.0 使用独立的 Compose Markdown 渲染依赖，已能展示图片；语法范围可参考[宣传站演示样例](../../demo-site/runtime/assets/markdown_full_syntax.md)。脚注和 Mermaid 不在当前演示范围内。
+> 本文主体记录首期渲染设计。1.3.1 使用独立的 Compose Markdown 渲染依赖，已能展示图片；语法范围可参考[宣传站演示样例](../../demo-site/runtime/assets/markdown_full_syntax.md)。脚注和 Mermaid 不在当前演示范围内。
 
 ## 目标
 将默认气泡内的 `MessagePart.Text` 升级为可配置的 part 级文本渲染，

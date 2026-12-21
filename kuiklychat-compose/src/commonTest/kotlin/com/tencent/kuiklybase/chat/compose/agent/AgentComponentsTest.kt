@@ -103,4 +103,106 @@ class AgentComponentsTest {
         assertEquals("3 次工具调用", s.toolCallsMetricFormat(3))
         assertEquals("2 分 5 秒", s.minutesSecondsFormat(2L, 5L))
     }
+
+    @Test
+    fun historicalCollapseRequiresKnownLatestRunIdAndPreservesIncompleteLatestRun() {
+        val incompleteRecords = listOf(
+            AgentCardRecord(recordId = "u1", position = 1, kind = AgentCardKind.USER_MESSAGE, body = "hi"),
+            AgentCardRecord(
+                recordId = "run-1-rec",
+                position = 2,
+                kind = AgentCardKind.RUN,
+                runId = "run-1",
+                runState = AgentRunState.ENDED,
+                runOutcome = AgentRunOutcome.COMPLETED,
+            ),
+            AgentCardRecord(
+                recordId = "t1",
+                position = 3,
+                kind = AgentCardKind.TOOL_CALL,
+                runId = "run-1",
+                title = "Read",
+                status = AgentToolStatus.COMPLETED,
+            ),
+            AgentCardRecord(
+                recordId = "a1",
+                position = 4,
+                kind = AgentCardKind.ASSISTANT_MESSAGE,
+                runId = "run-1",
+                body = "partial",
+                complete = false,
+            ),
+        )
+        // Without lastRunId, an incomplete run must stay expanded (must NOT be force-collapsed).
+        val withoutLast = AgentRunTimelineGrouper.group(incompleteRecords)
+        assertFalse(withoutLast.groups.single().autoCollapsed)
+        assertTrue(withoutLast.groups.single().isExpanded)
+
+        // With a newer lastRunId known, an older run missing an end record collapses by default.
+        val oldBoundary = listOf(
+            AgentCardRecord(recordId = "u1", position = 1, kind = AgentCardKind.USER_MESSAGE, body = "hi"),
+            AgentCardRecord(
+                recordId = "t1",
+                position = 2,
+                kind = AgentCardKind.TOOL_CALL,
+                runId = "run-old",
+                title = "Read",
+                status = AgentToolStatus.COMPLETED,
+            ),
+        )
+        val withNewerLast = AgentRunTimelineGrouper.group(
+            records = oldBoundary,
+            activeRunId = "run-active",
+            lastRunId = "run-latest",
+        )
+        assertTrue(withNewerLast.groups.single().autoCollapsed)
+        assertFalse(withNewerLast.groups.single().isExpanded)
+    }
+
+    @Test
+    fun trailingReasoningSurfacesToIndexZeroAndStaysInVisibleWindow() {
+        val records = buildList {
+            add(AgentCardRecord(recordId = "u1", position = 1, kind = AgentCardKind.USER_MESSAGE, body = "go"))
+            add(
+                AgentCardRecord(
+                    recordId = "run-rec",
+                    position = 2,
+                    kind = AgentCardKind.RUN,
+                    runId = "run-1",
+                    runState = AgentRunState.ENDED,
+                    runOutcome = AgentRunOutcome.COMPLETED,
+                ),
+            )
+            repeat(18) { i ->
+                add(
+                    AgentCardRecord(
+                        recordId = "t-$i",
+                        position = (10 + i).toLong(),
+                        kind = AgentCardKind.TOOL_CALL,
+                        runId = "run-1",
+                        title = "Bash",
+                        status = AgentToolStatus.COMPLETED,
+                    ),
+                )
+            }
+            add(
+                AgentCardRecord(
+                    recordId = "r-conclusion",
+                    position = 50,
+                    kind = AgentCardKind.REASONING,
+                    runId = "run-1",
+                    body = "Final conclusion inside reasoning",
+                ),
+            )
+        }
+        val grouped = AgentRunTimelineGrouper.group(records)
+        val group = grouped.groups.single()
+        assertEquals("r-conclusion", group.processRecords.first().recordId)
+        assertEquals(AgentStrings.Default.reasoningOnlyHint, group.processHint)
+        assertFalse(group.autoCollapsed)
+        assertTrue(group.isExpanded)
+        val visibleRows = grouped.rows.filterIsInstance<AgentTimelineDisplayRow.ProcessRecordRow>()
+        assertEquals(AgentRunTimelineGrouper.INITIAL_VISIBLE_PROCESS_ITEMS, visibleRows.size)
+        assertEquals("r-conclusion", visibleRows.first().record.recordId)
+    }
 }
