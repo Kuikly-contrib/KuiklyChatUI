@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import com.tencent.kuikly.compose.animation.core.animateFloatAsState
 import com.tencent.kuikly.compose.animation.core.tween
 import com.tencent.kuikly.compose.foundation.background
+import com.tencent.kuikly.compose.foundation.clickable
 import com.tencent.kuikly.compose.foundation.layout.Arrangement
 import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Row
@@ -14,10 +15,14 @@ import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
 import com.tencent.kuikly.compose.foundation.layout.padding
+import com.tencent.kuikly.compose.foundation.layout.size
+import com.tencent.kuikly.compose.foundation.shape.CircleShape
+import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.draw.alpha
+import com.tencent.kuikly.compose.ui.graphics.Brush
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import com.tencent.kuikly.compose.ui.unit.Dp
@@ -125,6 +130,90 @@ internal fun LoadEarlierSection(
                         modifier = Modifier.fillMaxWidth().padding(8.dp),
                     )
                 }
+        }
+    }
+}
+
+@Composable
+internal fun ChatComposerTopFadeOverlay(
+    backgroundColor: Long,
+    modifier: Modifier = Modifier,
+) {
+    val bg = Color(backgroundColor)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        bg.copy(alpha = 0f),
+                        bg.copy(alpha = 0.82f),
+                        bg,
+                    ),
+                ),
+            ),
+    )
+}
+
+@Composable
+internal fun ChatFailedLeadingIconButton(
+    errorColor: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .padding(end = 8.dp)
+            .size(20.dp)
+            .background(Color(errorColor), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "!",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+internal fun ChatFailedTrailingActions(
+    message: com.tencent.kuiklybase.chat.compose.core.ChatMessage,
+    controller: ChatController,
+    theme: ChatTheme,
+    strings: ChatStrings,
+    callbacks: ChatCallbacks,
+) {
+    ChatPressableText(
+        enabled = true,
+        onClick = {
+            callbacks.onRetryClick?.invoke(message)
+                ?: controller.dispatch(ChatIntent.RetryMessage(message.id))
+        },
+        modifier = Modifier.padding(start = 8.dp),
+        onClickLabel = strings.retry,
+    ) { _ ->
+        Text(
+            text = strings.retry,
+            color = Color(theme.errorColor),
+            fontSize = theme.smallFontSize.sp,
+        )
+    }
+    if (callbacks.onRestoreDraftClick != null) {
+        ChatPressableText(
+            enabled = true,
+            onClick = { callbacks.onRestoreDraftClick.invoke(message) },
+            modifier = Modifier.padding(start = 8.dp),
+            onClickLabel = strings.restoreDraft,
+        ) { _ ->
+            Text(
+                text = strings.restoreDraft,
+                color = Color(theme.accentColor),
+                fontSize = theme.smallFontSize.sp,
+            )
         }
     }
 }

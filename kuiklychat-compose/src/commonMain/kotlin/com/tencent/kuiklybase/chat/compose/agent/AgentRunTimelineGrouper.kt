@@ -265,25 +265,32 @@ public object AgentRunTimelineGrouper {
                         startedAtMs = startedAtMs,
                         durationMs = durationMs,
                     )
+                        .surfaceTrailingReasoning(strings)
+                        .enforceHistoricalCollapse(
+                            allRecords = sorted,
+                            activeRunId = activeRunId,
+                            lastRunId = lastRunId,
+                            foldState = foldState,
+                        )
                     groups += group
 
-                    if (processRecords.isNotEmpty() || warning != null) {
+                    if (group.processRecords.isNotEmpty() || group.warning != null) {
                         rows += AgentTimelineDisplayRow.ProcessGroupHeaderRow(group)
                     }
-                    if (group.isExpanded && processRecords.isNotEmpty()) {
+                    if (group.isExpanded && group.processRecords.isNotEmpty()) {
                         val showAll = group.groupId in foldState.expandedAllRuns ||
-                            processRecords.size <= INITIAL_VISIBLE_PROCESS_ITEMS
+                            group.processRecords.size <= INITIAL_VISIBLE_PROCESS_ITEMS
                         val showTail = state == AgentDisplayRunState.ACTIVE || finalAnswerRecordId == null
                         val visibleProcess = when {
-                            showAll -> processRecords
-                            showTail -> processRecords.takeLast(INITIAL_VISIBLE_PROCESS_ITEMS)
-                            else -> processRecords.take(INITIAL_VISIBLE_PROCESS_ITEMS)
+                            showAll -> group.processRecords
+                            showTail -> group.processRecords.takeLast(INITIAL_VISIBLE_PROCESS_ITEMS)
+                            else -> group.processRecords.take(INITIAL_VISIBLE_PROCESS_ITEMS)
                         }
-                        val hiddenCount = (processRecords.size - visibleProcess.size).coerceAtLeast(0)
+                        val hiddenCount = (group.processRecords.size - visibleProcess.size).coerceAtLeast(0)
                         visibleProcess.forEach { rec ->
                             rows += AgentTimelineDisplayRow.ProcessRecordRow(group.groupId, rec)
                         }
-                        if (hiddenCount > 0 || (state != AgentDisplayRunState.ACTIVE && processRecords.size >= FOOTER_COLLAPSE_MIN_ITEMS)) {
+                        if (hiddenCount > 0 || (state != AgentDisplayRunState.ACTIVE && group.processRecords.size >= FOOTER_COLLAPSE_MIN_ITEMS)) {
                             rows += AgentTimelineDisplayRow.ProcessGroupFooterRow(group, hiddenCount)
                         }
                     }

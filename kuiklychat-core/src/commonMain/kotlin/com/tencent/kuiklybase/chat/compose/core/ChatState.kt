@@ -81,6 +81,8 @@ public sealed interface ChatIntent {
     public data object StopGeneration : ChatIntent
     public data class RetryMessage(val messageId: String) : ChatIntent
     public data object LoadEarlier : ChatIntent
+    /** Silently prefetches the next earlier history page into the off-screen buffer. */
+    public data object PrefetchEarlier : ChatIntent
     public data object Refresh : ChatIntent
     public data object ClearError : ChatIntent
     public data object ClearUnread : ChatIntent

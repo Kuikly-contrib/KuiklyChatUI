@@ -76,6 +76,7 @@ public data class ChatMessageActionItem(
     val id: String,
     val label: String,
     val icon: (@Composable (Color) -> Unit)? = null,
+    val destructive: Boolean = false,
     val onClick: (ChatMessageActionTarget) -> Unit,
 )
 
@@ -128,15 +129,15 @@ public fun chatSelectionCopyCardBoundsPx(
     val textInsetDp = 10f
     val gapDp = 2f
     val minTopDp = topSafeInsetDp.coerceAtLeast(0f) + 8f
+    val maxTopDp = (boxHeightDp - cardHeightDp - 8f).coerceAtLeast(minTopDp)
     val centerXDp = anchorXPx / safeDensity
     val topDp = anchorTopPx / safeDensity
     val heightDp = (anchorHeightPx / safeDensity).coerceAtLeast(0f)
     val cardX = (centerXDp - cardWidthDp / 2f)
         .coerceIn(8f, (boxWidthDp - cardWidthDp - 8f).coerceAtLeast(8f))
     val aboveY = topDp + textInsetDp - cardHeightDp - gapDp
-    val belowY = (topDp + heightDp + 22f)
-        .coerceIn(minTopDp, (boxHeightDp - cardHeightDp - 8f).coerceAtLeast(minTopDp))
-    val cardY = if (aboveY >= minTopDp) aboveY else belowY
+    val belowY = (topDp + heightDp + 22f).coerceIn(minTopDp, maxTopDp)
+    val cardY = (if (aboveY in minTopDp..maxTopDp) aboveY else belowY).coerceIn(minTopDp, maxTopDp)
     val left = cardX * safeDensity
     val top = cardY * safeDensity
     return ChatSelectionCopyCardBounds(
@@ -197,12 +198,14 @@ public fun ChatMessageActionMenuOverlay(
     val fingerXDp = target.touchXPx / density
     val fingerYDp = target.touchYPx / density
     val minTopDp = topSafeInsetDp.coerceAtLeast(0f) + 12f
+    val maxMenuTopDp = (boxHeightDp - menuHeightDp - 16f).coerceAtLeast(minTopDp)
 
     val menuX = (fingerXDp - menuWidthDp / 2f).coerceIn(12f, (boxWidthDp - menuWidthDp - 12f).coerceAtLeast(12f))
-    val menuY = if (fingerYDp - menuHeightDp - 14f >= minTopDp) {
-        fingerYDp - menuHeightDp - 14f
+    val aboveMenuY = fingerYDp - menuHeightDp - 14f
+    val menuY = if (aboveMenuY in minTopDp..maxMenuTopDp) {
+        aboveMenuY
     } else {
-        (fingerYDp + 18f).coerceIn(minTopDp, (boxHeightDp - menuHeightDp - 16f).coerceAtLeast(minTopDp))
+        (fingerYDp + 18f).coerceIn(minTopDp, maxMenuTopDp)
     }
 
     Box(
@@ -238,11 +241,12 @@ public fun ChatMessageActionMenuOverlay(
                 if (index > 0) {
                     Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(lineColor))
                 }
+                val rowColor = if (item.destructive) Color(theme.errorColor) else inkColor
                 ActionMenuRow(
                     label = item.label,
-                    inkColor = inkColor,
+                    inkColor = rowColor,
                     pressedBg = Color(theme.surfaceMutedColor),
-                    icon = { item.icon?.invoke(inkColor) },
+                    icon = { item.icon?.invoke(rowColor) },
                     onClick = {
                         onDismiss()
                         item.onClick(target)

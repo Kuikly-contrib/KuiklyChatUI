@@ -52,6 +52,7 @@ internal fun ChatMessageSelectionHost(
     var actionTarget by remember { mutableStateOf<ChatMessageActionTarget?>(null) }
     var actionMenuVisible by remember { mutableStateOf(false) }
     var selectionTarget by remember { mutableStateOf<ChatMessageActionTarget?>(null) }
+    var blockPickerTarget by remember { mutableStateOf<ChatMessageActionTarget?>(null) }
     var selectionHandle by remember { mutableStateOf<ChatSelectionHandle?>(null) }
     var toastText by remember { mutableStateOf<String?>(null) }
 
@@ -127,6 +128,16 @@ internal fun ChatMessageSelectionHost(
                 bubbleLeftPx = currentActionTarget.bubbleLeftPx - containerOriginX,
                 bubbleTopPx = currentActionTarget.bubbleTopPx - containerOriginY,
             )
+            val customActions = remember(currentActionTarget.message, callbacks.messageActionsProvider) {
+                callbacks.messageActionsProvider?.invoke(currentActionTarget.message).orEmpty().map { custom ->
+                    ChatMessageActionItem(
+                        id = custom.id,
+                        label = custom.label,
+                        destructive = custom.destructive,
+                        onClick = { custom.onClick(it.message) },
+                    )
+                }
+            }
             ChatMessageActionMenuOverlay(
                 target = localTarget,
                 visible = actionMenuVisible,
@@ -137,6 +148,7 @@ internal fun ChatMessageSelectionHost(
                 enableLiquidGlass = config.enableLiquidGlass,
                 copyLabel = strings.copy,
                 selectTextLabel = strings.selectText,
+                extraActions = customActions,
                 onDismiss = { actionMenuVisible = false },
                 onHidden = { actionTarget = null },
                 onCopyAll = { text ->
@@ -146,7 +158,27 @@ internal fun ChatMessageSelectionHost(
                 onSelectText = { target ->
                     actionMenuVisible = false
                     actionTarget = null
-                    selectionTarget = target
+                    val blocks = splitMessageSelectionBlocks(target.message)
+                    if (shouldUseBlockPickerSheet(config.textSelectionMode, target.text, blocks)) {
+                        blockPickerTarget = target
+                    } else {
+                        selectionTarget = target
+                    }
+                },
+            )
+        }
+
+        val currentBlockPicker = blockPickerTarget
+        if (currentBlockPicker != null) {
+            ChatMessageTextSelectionSheet(
+                message = currentBlockPicker.message,
+                theme = theme,
+                strings = strings,
+                topSafeInsetDp = config.topContentPaddingDp,
+                onDismiss = { blockPickerTarget = null },
+                onCopy = { selectedText ->
+                    callbacks.onCopyToClipboard?.invoke(selectedText)
+                    toastText = strings.copied
                 },
             )
         }

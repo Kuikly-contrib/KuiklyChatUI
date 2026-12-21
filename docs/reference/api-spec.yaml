@@ -2,7 +2,7 @@
 # status: archived
 # owner: @kuikly-chat-team
 
-# 历史 AG-UI 接入草稿；不是 KuiklyChatUI 1.2.9 的 API 契约。
+# 历史 AG-UI 接入草稿；不是 KuiklyChatUI 1.3.0 的 API 契约。
 # 协议以 https://docs.ag-ui.com/concepts/events 为准。
 # 现行宿主接入见 docs/design/feature-agui-protocol.md。
 

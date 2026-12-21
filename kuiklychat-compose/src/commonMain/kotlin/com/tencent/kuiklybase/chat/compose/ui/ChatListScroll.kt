@@ -123,6 +123,7 @@ public class ChatListScrollState(
     private val scope: CoroutineScope,
 ) {
     private var activeScrollJob: Job? = null
+    private var throttledScrollJob: Job? = null
 
     public fun isNearBottom(thresholdPx: Int = 0): Boolean {
         val info = listState.layoutInfo
@@ -139,8 +140,21 @@ public class ChatListScrollState(
 
     public fun scrollToBottom(force: Boolean = false) {
         if (!force && !isNearBottom(thresholdPx = 48)) return
+        throttledScrollJob?.cancel()
+        throttledScrollJob = null
         activeScrollJob?.cancel()
         activeScrollJob = scope.launch {
+            scrollLazyListToTrueBottom(listState)
+        }
+    }
+
+    /** Coalesces rapid streaming tail updates to avoid cancelling/restarting scroll loops on every token. */
+    internal fun scrollToBottomThrottled(force: Boolean = false, minIntervalMs: Long = 64L) {
+        if (!force && !isNearBottom(thresholdPx = 48)) return
+        if (isNearBottom(thresholdPx = 4)) return
+        if (throttledScrollJob?.isActive == true) return
+        throttledScrollJob = scope.launch {
+            if (minIntervalMs > 0L) kotlinx.coroutines.delay(minIntervalMs)
             scrollLazyListToTrueBottom(listState)
         }
     }

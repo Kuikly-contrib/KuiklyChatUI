@@ -21,7 +21,8 @@ public class ChatController(
     initialMessages: List<ChatMessage> = emptyList(),
     internal val assistantUser: ChatUser = ChatUser("assistant", "Assistant"),
     internal val clock: ChatClock = ChatClock.System,
-    internal val logger: ChatLogger? = null
+    internal val logger: ChatLogger? = null,
+    internal val streamCoalesceIntervalMs: Long = DEFAULT_STREAM_COALESCE_INTERVAL_MS,
 ) {
     private val controllerJob = SupervisorJob()
     private val parentCompletionHandle = scope.coroutineContext[Job]?.invokeOnCompletion { controllerJob.cancel() }
@@ -39,6 +40,10 @@ public class ChatController(
     internal var requestJob: Job? = null
     internal var requestToken: Int = 0
     internal var historyJob: Job? = null
+    internal var prefetchHistoryJob: Job? = null
+    internal var prefetchedEarlierPage: ChatHistoryPage? = null
+    internal var prefetchedForBeforeId: String? = null
+    internal var prefetchPromotedToLoading: Boolean = false
     internal var activeAssistantId: String? = null
     internal var pendingUserMessageId: String? = null
     internal val sendQueue = ArrayDeque<ChatMessage>()
@@ -72,6 +77,7 @@ public class ChatController(
             ChatIntent.StopGeneration -> stopGeneration()
             is ChatIntent.RetryMessage -> retryMessage(intent.messageId)
             ChatIntent.LoadEarlier -> loadEarlier()
+            ChatIntent.PrefetchEarlier -> prefetchEarlier()
             ChatIntent.Refresh -> refresh()
             ChatIntent.ClearError -> clearError()
             is ChatIntent.DeleteMessage -> deleteMessage(intent.messageId)
@@ -88,6 +94,7 @@ public class ChatController(
 
     public fun refresh(): Unit = refreshInternal()
     public fun loadEarlier(): Unit = loadEarlierInternal()
+    public fun prefetchEarlier(): Unit = prefetchEarlierInternal()
     /** Called by the message list when sticky-bottom state changes. */
     public fun setListNearBottom(nearBottom: Boolean) {
         isListNearBottom = nearBottom
@@ -288,6 +295,7 @@ public class ChatController(
     /** Replaces the visible snapshot after an external session emits a messages snapshot. */
     public fun replaceExternalMessages(messages: List<ChatMessage>, hasMoreEarlier: Boolean? = null) {
         if (closed) return
+        clearPrefetchedHistory()
         externalStreamingMessageIds.clear()
         messages.filter { it.status == MessageStatus.STREAMING }
             .mapTo(externalStreamingMessageIds) { it.id }
@@ -306,6 +314,7 @@ public class ChatController(
         historyEpoch += 1
         requestJob?.cancel()
         historyJob?.cancel()
+        clearPrefetchedHistory()
         controllerJob.cancel()
         requestJob = null
         historyJob = null
@@ -338,7 +347,7 @@ public class ChatController(
     }
 
     internal fun updateMessage(message: ChatMessage) {
-        val index = state.messages.indexOfFirst { it.id == message.id }
+        val index = state.messages.indexOfLast { it.id == message.id }
         if (index < 0) {
             val messages = state.messages + message
             _state.value = state.copy(messages = messages, lastMessageId = messages.lastOrNull()?.id)

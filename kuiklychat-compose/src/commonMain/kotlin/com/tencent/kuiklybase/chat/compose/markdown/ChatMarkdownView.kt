@@ -28,9 +28,11 @@ import com.tencent.kuikly.compose.ui.draw.clip
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
+import com.tencent.kuikly.core.utils.PlatformUtils
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.markdown.annotator.LocalUriHandler
 import com.tencent.kuiklybase.markdown.annotator.UriHandler
+import com.tencent.kuiklybase.markdown.compat.createMarkdownParser
 import com.tencent.kuiklybase.markdown.compose.LocalMarkdownCodeHighlighter
 import com.tencent.kuiklybase.markdown.compose.LocalMarkdownColors
 import com.tencent.kuiklybase.markdown.compose.Markdown
@@ -44,6 +46,8 @@ import com.tencent.kuiklybase.markdown.model.MarkdownState
 import com.tencent.kuiklybase.markdown.model.rememberMarkdownState
 import com.tencent.kuiklybase.markdown.model.rememberStreamingMarkdownState
 import kotlinx.coroutines.delay
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.parser.CancellationToken
 
 /** Payload passed to a custom view/card embedded inside Markdown via a fenced block (e.g. ```card:order). */
 public data class ChatMarkdownCustomBlock(
@@ -145,11 +149,17 @@ private val CHAT_MARKDOWN_COMPONENTS: MarkdownComponents = markdownComponents(
     },
 )
 
+private val SHARED_MARKDOWN_FLAVOUR = GFMFlavourDescriptor()
+private val SHARED_MARKDOWN_PARSER = createMarkdownParser(
+    SHARED_MARKDOWN_FLAVOUR,
+    CancellationToken.NonCancellable,
+)
+
 /**
  * Bounded LRU cache of completed [MarkdownState] ASTs keyed by exact content string.
  */
 private object ChatMarkdownStateCache {
-    private const val MAX_ENTRIES = 96
+    private const val MAX_ENTRIES = 256
     private val entries = LinkedHashMap<String, MarkdownState>()
 
     fun get(content: String): MarkdownState? {
@@ -188,7 +198,7 @@ public fun ChatMarkdownView(
     onCopyCode: ((String) -> Unit)? = null,
     customBlocks: Map<String, ChatMarkdownBlockRenderer> = emptyMap(),
 ) {
-    val isDarkSurface = isMine && theme.outgoingTextColor == 0xFFFFFFFF
+    val isDarkSurface = isChatMarkdownDarkSurface(theme, isMine)
     val style = remember(theme, isMine) { chatMarkdownStyle(theme, isMine) }
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val currentOnCopyCode by rememberUpdatedState(onCopyCode)
@@ -255,9 +265,12 @@ public fun ChatMarkdownView(
                     modifier = modifier.fillMaxWidth(),
                 )
             } else {
-                val freshState = rememberMarkdownState()
+                val freshState = rememberMarkdownState(
+                    flavour = SHARED_MARKDOWN_FLAVOUR,
+                    parser = SHARED_MARKDOWN_PARSER,
+                )
                 LaunchedEffect(content, freshState, enableStateCache) {
-                    freshState.parse(content, false)
+                    freshState.parse(content, !PlatformUtils.isIOS())
                     if (enableStateCache) {
                         ChatMarkdownStateCache.put(content, freshState)
                     }

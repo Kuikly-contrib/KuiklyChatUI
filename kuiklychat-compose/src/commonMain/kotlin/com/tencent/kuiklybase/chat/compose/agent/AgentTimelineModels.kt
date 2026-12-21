@@ -193,6 +193,7 @@ public data class AgentDisplayGroup(
     val noticeCount: Int = 0,
     val startedAtMs: Long? = null,
     val durationMs: Long? = null,
+    val processHint: String? = null,
 )
 
 public sealed class AgentTimelineDisplayRow {

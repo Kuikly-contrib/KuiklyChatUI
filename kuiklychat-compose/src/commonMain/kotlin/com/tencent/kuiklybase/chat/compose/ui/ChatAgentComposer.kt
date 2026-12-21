@@ -85,12 +85,19 @@ public fun ChatAgentComposer(
     val input = state.draftText
     val pendingAttachments = state.draftAttachments
     val isSending = state.isSending
-    val inputEnabled = !isSending
+    val inputEnabled = !isSending && config.composerInputEnabled
     val isGenerating = config.isExternalGenerating || isSending
     val canSend = (input.isNotBlank() || pendingAttachments.isNotEmpty()) &&
         inputEnabled &&
         config.composerAllowSubmit
-    val sessionError = state.error
+    val rawError = state.error
+    val errorAlreadyOnBubble = rawError != null && config.suppressErrorBannerWhenShownOnBubble &&
+        state.messages.any { msg ->
+            msg.outgoing &&
+                msg.status == com.tencent.kuiklybase.chat.compose.core.MessageStatus.FAILED &&
+                (msg.metadata["error"] == rawError.message || msg.metadata["coflow_outgoing_error"] == rawError.message)
+        }
+    val sessionError = if (errorAlreadyOnBubble) null else rawError
 
     val attachmentRequest = callbacks.onAttachmentRequest
     val commandPick = callbacks.pickAttachmentsFromCommand
@@ -104,8 +111,8 @@ public fun ChatAgentComposer(
         onKeyboardHeightChange(height)
     }
 
-    LaunchedEffect(isSending) {
-        if (isSending) {
+    LaunchedEffect(isSending, config.composerInputEnabled) {
+        if (isSending || !config.composerInputEnabled) {
             keyboardController?.hide()
             focusManager.clearFocus()
             notifyKeyboardHeight(0f)
@@ -184,7 +191,8 @@ public fun ChatAgentComposer(
         keyboardController?.show()
     }
     val placeholderText = when {
-        !inputEnabled -> config.composerPlaceholderWhenSending ?: strings.sending
+        isSending -> config.composerPlaceholderWhenSending ?: strings.sending
+        !config.composerInputEnabled -> config.composerPlaceholderWhenGenerating ?: strings.inputPlaceholder
         config.isExternalGenerating -> config.composerPlaceholderWhenGenerating ?: strings.inputPlaceholder
         else -> strings.inputPlaceholder
     }

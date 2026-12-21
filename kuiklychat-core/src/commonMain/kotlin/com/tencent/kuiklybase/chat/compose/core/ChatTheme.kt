@@ -33,10 +33,24 @@ public data class ChatTheme(
     val inkSoftColor: Long = 0xFF475569,
     val successColor: Long = 0xFF16A34A,
     val warningColor: Long = 0xFFD97706,
+    /** Explicit dark-mode override; null derives darkness from [backgroundColor] luminance. */
+    val isDark: Boolean? = null,
 ) {
+    /** Effective dark-theme flag used by Markdown, scrollbars, and adaptive surfaces. */
+    public val isDarkTheme: Boolean
+        get() = isDark ?: isDarkArgbColor(backgroundColor)
+
     public companion object {
         public val Default: ChatTheme = ChatTheme()
     }
+}
+
+private fun isDarkArgbColor(argb: Long): Boolean {
+    val r = ((argb shr 16) and 0xFF) / 255.0
+    val g = ((argb shr 8) and 0xFF) / 255.0
+    val b = (argb and 0xFF) / 255.0
+    val luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return luminance < 0.5
 }
 
 public data class ChatImStrings(

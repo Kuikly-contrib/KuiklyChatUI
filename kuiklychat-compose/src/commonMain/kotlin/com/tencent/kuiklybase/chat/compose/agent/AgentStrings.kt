@@ -61,6 +61,7 @@ public data class AgentStrings(
     val runUnknownWarning: String = "运行结果未知",
     val cancelRequestedWarning: String = "已请求取消",
     val cancellingWarning: String = "正在取消",
+    val reasoningOnlyHint: String = "结论写在思考里，展开查看",
 ) {
     public companion object {
         public val Default: AgentStrings = AgentStrings()

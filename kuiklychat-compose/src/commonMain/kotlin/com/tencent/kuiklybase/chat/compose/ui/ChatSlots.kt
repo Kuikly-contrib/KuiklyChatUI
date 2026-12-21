@@ -141,6 +141,8 @@ public data class ChatCallbacks(
     val onRetryClick: ((ChatMessage) -> Unit)? = null,
     val onRestoreDraftClick: ((ChatMessage) -> Unit)? = null,
     val onLoadEarlier: (() -> Unit)? = null,
+    /** Optional host hook to silently prefetch the next earlier page off-screen. */
+    val onPrefetchEarlier: (() -> Unit)? = null,
     val onAtBottomChanged: ((Boolean) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
     val onCopyToClipboard: ((String) -> Unit)? = null,
@@ -174,6 +176,10 @@ public data class ChatCallbacks(
     val aiActions: ChatAiActions? = null,
     val onSaveImage: ((ChatMessage, MessagePart.Attachment) -> Unit)? = null,
     val onForwardImage: ((ChatMessage, MessagePart.Attachment) -> Unit)? = null,
+    /** Optional provider for additional message actions displayed in the built-in long-press menu. */
+    val messageActionsProvider: ((ChatMessage) -> List<ChatMessageCustomAction>)? = null,
+    /** Optional native container hook for atomic prepend offset preservation. */
+    val visibleContentAnchorBridge: ChatVisibleContentAnchorBridge? = null,
 ) {
     public companion object {
         public val Empty: ChatCallbacks = ChatCallbacks()
@@ -208,6 +214,12 @@ public data class ChatScreenConfig(
     /** Requests focus when the composer first appears. */
     val autofocus: Boolean = false,
     val loadEarlierThresholdPx: Int = 120,
+    /** Item index threshold from the top where earlier history prefetching activates. */
+    val prefetchEarlierIndexThreshold: Int = 16,
+    /** Item index threshold where earlier history mounts immediately even while scrolling. */
+    val immediateMountIndexThreshold: Int = 2,
+    /** Defers non-urgent mid-list prepends until scroll settles to preserve native fling inertia. */
+    val deferPrependDuringScroll: Boolean = true,
     /** Max bubble width as a fraction of the list width (aligns with legacy `bubbleMaxWidthRatio`). */
     val bubbleMaxWidthRatio: Float = 0.8f,
     /**
@@ -220,6 +232,14 @@ public data class ChatScreenConfig(
     val enableLiquidGlass: Boolean = false,
     /** Controls whether the composer allows submitting new messages (e.g. while host config loads). */
     val composerAllowSubmit: Boolean = true,
+    /** Independently enables or disables composer text input (hides keyboard when false). */
+    val composerInputEnabled: Boolean = true,
+    /** Renders a subtle vertical gradient fade between the message list bottom and composer. */
+    val showComposerTopFade: Boolean = true,
+    /** Suppresses the composer error banner when a failed outgoing bubble already displays that error. */
+    val suppressErrorBannerWhenShownOnBubble: Boolean = true,
+    /** Placement style for failed outgoing message recovery controls. */
+    val failedActionPlacement: ChatFailedActionPlacement = ChatFailedActionPlacement.TRAILING_TEXT,
     /** Marks an externally tracked Agent run as active so the composer shows the stop action. */
     val isExternalGenerating: Boolean = false,
     /** Optional placeholder shown when [isExternalGenerating] is true. */
@@ -230,7 +250,13 @@ public data class ChatScreenConfig(
     val topContentPaddingDp: Float = 0f,
     val enablePullToLoadEarlier: Boolean = false,
     val enableMessageSelection: Boolean = false,
+    /** Strategy used when selecting text inside a message (native handles, block picker, or auto). */
+    val textSelectionMode: ChatTextSelectionMode = ChatTextSelectionMode.NATIVE_HANDLE,
     val showScrollToBottomButton: Boolean = true,
+    /** Displays a lightweight right-edge scroll indicator during scrolling. */
+    val showScrollbar: Boolean = true,
+    /** Initial scroll anchor when opening a conversation. */
+    val initialScrollPosition: ChatInitialScrollPosition = ChatInitialScrollPosition.BOTTOM,
     val beyondBoundsItemCount: Int = 3,
     val preset: ChatScreenPreset = ChatScreenPreset.STANDARD,
     val enableBuiltInImageViewer: Boolean = true,

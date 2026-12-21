@@ -21,11 +21,18 @@ private val DARK_SURFACE_INLINE_CODE_BG = Color(0x24FFFFFF)
 private val DARK_SURFACE_LINE = Color(0x33FFFFFF)
 private val DARK_SURFACE_TABLE_BG = Color(0x14FFFFFF)
 private val DARK_SURFACE_TABLE_HEADER = Color(0x24FFFFFF)
+private val DARK_THEME_CODE_BG = Color(0xFF222731)
+private val DARK_THEME_INLINE_CODE_BG = Color(0xFF282E3A)
+private val DARK_THEME_TABLE_BG = Color(0xFF181C22)
+private val DARK_THEME_TABLE_HEADER = Color(0xFF222731)
 private val LIGHT_CODE_BG = Color(0xFFF1F3F6)
 private val LIGHT_INLINE_CODE_BG = Color(0xFFECEFF3)
 private val LIGHT_TABLE_BG = Color(0xFFFAFAFA)
 private val LIGHT_TABLE_HEADER = Color(0xFFF1F5F9)
 private val DEFAULT_SYNTAX = Color(0xFFADB5BF)
+
+internal fun isChatMarkdownDarkSurface(theme: ChatTheme, isMine: Boolean): Boolean =
+    theme.isDarkTheme || (isMine && theme.outgoingTextColor == 0xFFFFFFFF)
 
 internal fun chatCodeHighlighter(isDarkSurface: Boolean): MarkdownCodeHighlighter = DefaultMarkdownCodeHighlighter(
     if (isDarkSurface) {
@@ -60,9 +67,11 @@ internal fun chatMarkdownStyle(
     theme: ChatTheme,
     isMine: Boolean,
 ): ChatMarkdownStyle {
+    val isDarkTheme = theme.isDarkTheme
+    val isDarkBubble = isMine && theme.outgoingTextColor == 0xFFFFFFFF
+    val isDarkSurface = isDarkTheme || isDarkBubble
     val textColor = Color(if (isMine) theme.outgoingTextColor else theme.incomingTextColor)
-    val isDarkSurface = isMine && theme.outgoingTextColor == 0xFFFFFFFF
-    val linkColor = Color(if (isDarkSurface) 0xFFE0E7FF else theme.accentColor)
+    val linkColor = Color(if (isDarkBubble && !isDarkTheme) 0xFFE0E7FF else theme.accentColor)
     val bodyFontSize = maxOf(14f, theme.fontSize)
     val body = TextStyle(
         color = textColor,
@@ -85,13 +94,29 @@ internal fun chatMarkdownStyle(
             codeText = textColor,
             inlineCodeText = textColor,
             linkText = linkColor,
-            codeBackground = if (isDarkSurface) DARK_SURFACE_CODE_BG else LIGHT_CODE_BG,
-            inlineCodeBackground = if (isDarkSurface) DARK_SURFACE_INLINE_CODE_BG else LIGHT_INLINE_CODE_BG,
-            dividerColor = if (isDarkSurface) DARK_SURFACE_LINE else Color(theme.borderColor),
+            codeBackground = when {
+                isDarkTheme -> DARK_THEME_CODE_BG
+                isDarkBubble -> DARK_SURFACE_CODE_BG
+                else -> LIGHT_CODE_BG
+            },
+            inlineCodeBackground = when {
+                isDarkTheme -> DARK_THEME_INLINE_CODE_BG
+                isDarkBubble -> DARK_SURFACE_INLINE_CODE_BG
+                else -> LIGHT_INLINE_CODE_BG
+            },
+            dividerColor = if (isDarkBubble && !isDarkTheme) DARK_SURFACE_LINE else Color(theme.borderColor),
             tableText = textColor,
-            tableBackground = if (isDarkSurface) DARK_SURFACE_TABLE_BG else LIGHT_TABLE_BG,
-            tableHeaderBackground = if (isDarkSurface) DARK_SURFACE_TABLE_HEADER else LIGHT_TABLE_HEADER,
-            tableStroke = if (isDarkSurface) DARK_SURFACE_LINE else Color(theme.borderColor),
+            tableBackground = when {
+                isDarkTheme -> DARK_THEME_TABLE_BG
+                isDarkBubble -> DARK_SURFACE_TABLE_BG
+                else -> LIGHT_TABLE_BG
+            },
+            tableHeaderBackground = when {
+                isDarkTheme -> DARK_THEME_TABLE_HEADER
+                isDarkBubble -> DARK_SURFACE_TABLE_HEADER
+                else -> LIGHT_TABLE_HEADER
+            },
+            tableStroke = if (isDarkBubble && !isDarkTheme) DARK_SURFACE_LINE else Color(theme.borderColor),
         ),
         typography = DefaultMarkdownTypography(
             h1 = heading(1.35f, FontWeight.Bold),

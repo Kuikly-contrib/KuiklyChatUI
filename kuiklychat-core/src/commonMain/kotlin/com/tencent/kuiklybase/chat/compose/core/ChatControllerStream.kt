@@ -7,10 +7,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val STREAM_COALESCE_INTERVAL_MS: Long = 40L
+internal const val DEFAULT_STREAM_COALESCE_INTERVAL_MS: Long = 40L
 
-/** Request and stream handling for ChatController with ~40ms delta coalescing. */
+/** Request and stream handling for ChatController with configurable delta coalescing. */
 internal fun ChatController.startRequest(userMessage: ChatMessage) {
+    val coalesceIntervalMs = streamCoalesceIntervalMs.coerceAtLeast(0L)
     val messageSender = sender ?: return
     val token = ++requestToken
     activeAssistantId = null
@@ -53,11 +54,11 @@ internal fun ChatController.startRequest(userMessage: ChatMessage) {
                         pendingFormat = event.format
                         pendingBuffer.append(event.text)
                         val now = clock.nowMillis()
-                        if (!sawFirstToken || now - lastFlushMs >= STREAM_COALESCE_INTERVAL_MS) {
+                        if (!sawFirstToken || coalesceIntervalMs == 0L || now - lastFlushMs >= coalesceIntervalMs) {
                             flushPendingDeltas()
                         } else if (flushJob == null) {
                             flushJob = controllerScope.launch {
-                                delay(STREAM_COALESCE_INTERVAL_MS)
+                                delay(coalesceIntervalMs)
                                 if (token == requestToken) flushPendingDeltas()
                             }
                         }
@@ -109,8 +110,8 @@ internal fun ChatController.startRequest(userMessage: ChatMessage) {
 }
 
 private fun ChatController.applyTextDelta(event: ChatStreamEvent.TextDelta, sawFirstToken: Boolean = false): Boolean {
-    val assistant = event.messageId?.let { id -> state.messages.firstOrNull { it.id == id } }
-        ?: activeAssistantId?.let { id -> state.messages.firstOrNull { it.id == id } }
+    val assistant = event.messageId?.let { id -> state.messages.lastOrNull { it.id == id } }
+        ?: activeAssistantId?.let { id -> state.messages.lastOrNull { it.id == id } }
         ?: ChatMessage(
             id = event.messageId ?: nextLocalId("assistant"),
             author = assistantUser,
@@ -125,7 +126,7 @@ private fun ChatController.applyTextDelta(event: ChatStreamEvent.TextDelta, sawF
         parts = appendTextDelta(assistant.parts, event.text, textFormat),
         status = MessageStatus.STREAMING
     )
-    val isNewAssistant = state.messages.none { it.id == assistant.id }
+    val isNewAssistant = state.messages.lastOrNull { it.id == assistant.id } == null
     if (isNewAssistant) {
         _state.value = state.copy(messages = state.messages + updated, lastMessageId = updated.id)
         maybeIncrementUnread(updated)

@@ -83,11 +83,16 @@ internal fun ChatMessageRow(
     val swipeTriggerPx = with(density) { 56.dp.toPx() }
     val swipeMaxPx = with(density) { 80.dp.toPx() }
     var swipeOffsetX by remember(message.id) { mutableFloatStateOf(0f) }
-    val animatedSwipeX by animateFloatAsState(
-        targetValue = swipeOffsetX,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
-        label = "swipe-to-reply",
-    )
+    val animatedSwipeX = if (swipeEnabled) {
+        val animated by animateFloatAsState(
+            targetValue = swipeOffsetX,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+            label = "swipe-to-reply",
+        )
+        animated
+    } else {
+        0f
+    }
 
     Column(
         modifier = Modifier
@@ -128,20 +133,22 @@ internal fun ChatMessageRow(
                     end = theme.contentPadding.dp,
                 ),
         ) {
-        SwipeReplyIndicator(
-            offsetX = animatedSwipeX,
-            triggerPx = swipeTriggerPx,
-            accentColor = Color(theme.accentColor),
-            surfaceColor = Color(theme.surfaceMutedColor),
-            modifier = Modifier.align(Alignment.CenterStart),
-        )
+        if (swipeEnabled) {
+            SwipeReplyIndicator(
+                offsetX = animatedSwipeX,
+                triggerPx = swipeTriggerPx,
+                accentColor = Color(theme.accentColor),
+                surfaceColor = Color(theme.surfaceMutedColor),
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+        }
 
         val bubbleColumnAlign = if (isMine) Alignment.End else Alignment.Start
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationX = animatedSwipeX },
+                .then(if (swipeEnabled) Modifier.graphicsLayer { translationX = animatedSwipeX } else Modifier),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -209,42 +216,33 @@ internal fun ChatMessageRow(
                 }
 
                 val bubbleContent: @Composable () -> Unit = {
+                    val showFailedControls = config.showStatus && message.status == MessageStatus.FAILED
+                    val leadingFailedIcon = showFailedControls && isMine &&
+                        config.failedActionPlacement == ChatFailedActionPlacement.LEADING_ICON
                     Row(
                         modifier = Modifier.wrapContentWidth(align = bubbleColumnAlign),
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = if (leadingFailedIcon) Alignment.CenterVertically else Alignment.Bottom,
                         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
                     ) {
-                        content()
-                        if (config.showStatus && message.status == MessageStatus.FAILED) {
-                            ChatPressableText(
-                                enabled = true,
+                        if (leadingFailedIcon) {
+                            ChatFailedLeadingIconButton(
+                                errorColor = theme.errorColor,
                                 onClick = {
-                                    callbacks.onRetryClick?.invoke(message)
+                                    callbacks.onRestoreDraftClick?.invoke(message)
+                                        ?: callbacks.onRetryClick?.invoke(message)
                                         ?: controller.dispatch(ChatIntent.RetryMessage(message.id))
                                 },
-                                modifier = Modifier.padding(start = 8.dp),
-                                onClickLabel = strings.retry,
-                            ) { _ ->
-                                Text(
-                                    text = strings.retry,
-                                    color = Color(theme.errorColor),
-                                    fontSize = theme.smallFontSize.sp,
-                                )
-                            }
-                            if (callbacks.onRestoreDraftClick != null) {
-                                ChatPressableText(
-                                    enabled = true,
-                                    onClick = { callbacks.onRestoreDraftClick.invoke(message) },
-                                    modifier = Modifier.padding(start = 8.dp),
-                                    onClickLabel = strings.restoreDraft,
-                                ) { _ ->
-                                    Text(
-                                        text = strings.restoreDraft,
-                                        color = Color(theme.accentColor),
-                                        fontSize = theme.smallFontSize.sp,
-                                    )
-                                }
-                            }
+                            )
+                        }
+                        content()
+                        if (showFailedControls && !leadingFailedIcon) {
+                            ChatFailedTrailingActions(
+                                message = message,
+                                controller = controller,
+                                theme = theme,
+                                strings = strings,
+                                callbacks = callbacks,
+                            )
                         }
                     }
                 }

@@ -318,6 +318,12 @@ private fun ChatScreenContent(
                     onDismissKeyboard = dismissKeyboard,
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (config.showComposerTopFade) {
+                    ChatComposerTopFadeOverlay(
+                        backgroundColor = theme.backgroundColor,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
                 if (slots.floatingOverlayContent != null) {
                     Box(modifier = Modifier.align(Alignment.BottomCenter)) {
                         slots.floatingOverlayContent.invoke()
