@@ -3,7 +3,7 @@
 ## 项目简介
 KuiklyChat 是一套基于 Kuikly（Kotlin Multiplatform）的跨端 Chat UI 组件库。宿主可通过通用流式接口接入 AG-UI 或自有协议；支持的发布目标见 `README.md`。
 
-当前版本是 `1.3.4`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
+当前版本是 `1.3.5`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
 
 ## 快速导航
 | 你想做什么 | 去哪里看 |

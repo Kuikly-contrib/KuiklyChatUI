@@ -174,5 +174,77 @@ class ChatEarlierPrefetchPolicyTest {
         val groupBefore = AgentRunTimelineGrouper.group(tailOnly).groups.single()
         val groupAfter = AgentRunTimelineGrouper.group(afterPrepend).groups.single()
         assertEquals(groupBefore.groupId, groupAfter.groupId)
+
+        // 4. Cached session with load-earlier callbacks keeps loadEarlierBandDp constant from t=0 so
+        // live sub returning hasMoreEarlier=true never shifts visible messages downward by 40dp.
+        assertEquals(
+            CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP,
+            resolveLoadEarlierBandDp(
+                pullToRefreshActive = false,
+                hasLoadEarlierHandler = true,
+                hasMoreEarlier = false,
+                loadingEarlier = false,
+                previouslyReserved = false,
+            ),
+        )
+        assertEquals(
+            CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP,
+            resolveLoadEarlierBandDp(
+                pullToRefreshActive = false,
+                hasLoadEarlierHandler = true,
+                hasMoreEarlier = true,
+                loadingEarlier = false,
+                previouslyReserved = true,
+            ),
+        )
+        // Non-paginated hosts without load-earlier callbacks reserve 0dp top band.
+        assertEquals(
+            0f,
+            resolveLoadEarlierBandDp(
+                pullToRefreshActive = false,
+                hasLoadEarlierHandler = false,
+                hasMoreEarlier = false,
+                loadingEarlier = false,
+                previouslyReserved = false,
+            ),
+        )
+    }
+
+    @Test
+    fun initialRevealWaitsUntilExpectedLazyItemsAreMeasured() {
+        // Stale footer-only layoutInfo (totalItemsCount == 1) after switching from loading -> 20 messages
+        // must NOT satisfy readiness; otherwise initial bottom scroll exits early and leaves the list at top.
+        assertFalse(
+            isInitialRevealLayoutReady(
+                totalItemsCount = 1,
+                expectedTotalItems = 21,
+                viewportEndOffset = 1568,
+                visibleItemsNotEmpty = true,
+            ),
+        )
+        assertFalse(
+            isInitialRevealLayoutReady(
+                totalItemsCount = 21,
+                expectedTotalItems = 21,
+                viewportEndOffset = 0,
+                visibleItemsNotEmpty = true,
+            ),
+        )
+        assertFalse(
+            isInitialRevealLayoutReady(
+                totalItemsCount = 21,
+                expectedTotalItems = 21,
+                viewportEndOffset = 1568,
+                visibleItemsNotEmpty = false,
+            ),
+        )
+        assertTrue(
+            isInitialRevealLayoutReady(
+                totalItemsCount = 21,
+                expectedTotalItems = 21,
+                viewportEndOffset = 1568,
+                visibleItemsNotEmpty = true,
+            ),
+        )
     }
 }

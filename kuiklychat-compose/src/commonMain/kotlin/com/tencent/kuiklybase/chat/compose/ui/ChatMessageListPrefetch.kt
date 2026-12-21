@@ -141,12 +141,14 @@ internal fun Modifier.chatMessageListPointerObserver(
     canLoadEarlier: Boolean,
     onDismissKeyboard: () -> Unit,
     onTopPullLoadEarlier: () -> Unit,
+    onUserDrag: () -> Unit = {},
 ): Modifier {
     val latestTracker by rememberUpdatedState(tracker)
     val latestThresholdPx by rememberUpdatedState(loadEarlierThresholdPx.coerceAtLeast(0))
     val latestCanLoadEarlier by rememberUpdatedState(canLoadEarlier)
     val latestDismissKeyboard by rememberUpdatedState(onDismissKeyboard)
     val latestTopPullLoad by rememberUpdatedState(onTopPullLoadEarlier)
+    val latestUserDrag by rememberUpdatedState(onUserDrag)
     val density = LocalDensity.current.density.coerceAtLeast(1f)
     val triggerDistancePx = CHAT_TOP_PULL_GESTURE_DP * density
     return pointerInput(listState, triggerDistancePx) {
@@ -155,10 +157,12 @@ internal fun Modifier.chatMessageListPointerObserver(
             var activeId: PointerId? = null
             var downPos = Offset.Zero
             var sawRealDown = false
+            var reportedDrag = false
             fun finishGesture() {
                 if (activeId != null) {
                     activeId = null
                     sawRealDown = false
+                    reportedDrag = false
                     gestureTracker.reset()
                     latestTracker.onTouchEnd()
                 }
@@ -180,8 +184,12 @@ internal fun Modifier.chatMessageListPointerObserver(
                             activeId = change.id
                             downPos = change.position
                             sawRealDown = !change.previousPressed
+                            reportedDrag = false
                             gestureTracker.reset()
                             latestTracker.onTouchDown()
+                        } else if (!reportedDrag && kotlin.math.abs(change.position.y - downPos.y) > 24f) {
+                            reportedDrag = true
+                            latestUserDrag()
                         }
                         if (gestureTracker.onPointerSample(
                                 x = change.position.x,
@@ -209,6 +217,15 @@ internal fun Modifier.chatMessageListPointerObserver(
     }
 }
 
+internal fun isInitialRevealLayoutReady(
+    totalItemsCount: Int,
+    expectedTotalItems: Int,
+    viewportEndOffset: Int,
+    visibleItemsNotEmpty: Boolean,
+): Boolean = totalItemsCount >= expectedTotalItems.coerceAtLeast(1) &&
+    viewportEndOffset > 0 &&
+    visibleItemsNotEmpty
+
 internal data class ChatInitialRevealState(
     val initialRevealReady: Boolean,
     val hasScrolledInitialBottom: Boolean,
@@ -218,7 +235,9 @@ internal data class ChatInitialRevealState(
 
 /**
  * Single authoritative initial scroll & reveal controller for [ChatMessageList].
- * Cancels programmatic bottom-scrolling immediately once the user touches or scrolls the list.
+ * Waits until all expected lazy items are measured (avoiding stale footer-only layouts),
+ * isolates programmatic scrolls from user-scroll detection, and cancels auto-scrolling
+ * immediately once the user drags or scrolls the revealed list.
  */
 @Composable
 internal fun rememberChatInitialRevealState(
@@ -227,6 +246,7 @@ internal fun rememberChatInitialRevealState(
     listState: LazyListState,
     scrollState: ChatListScrollState,
     messages: List<ChatMessage>,
+    expectedTotalItems: Int,
     effectiveLoadingInitial: Boolean,
     initialScrollPosition: ChatInitialScrollPosition,
 ): ChatInitialRevealState {
@@ -237,28 +257,33 @@ internal fun rememberChatInitialRevealState(
     }
     var hasScrolledInitialBottom by remember(controller, conversationKey) { mutableStateOf(stayAtTop) }
     var userScrolledSinceOpen by remember(controller, conversationKey) { mutableStateOf(false) }
-    var programmaticScrolling by remember(controller, conversationKey) { mutableStateOf(false) }
     val latestMessageCount by rememberUpdatedState(messages.size)
+    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
 
     LaunchedEffect(listState, controller, conversationKey) {
-        snapshotFlow { listState.isScrollInProgress || listState.contentOffset < 0 }
-            .distinctUntilChanged()
-            .collect { scrolling ->
-                if (scrolling && !programmaticScrolling) {
-                    userScrolledSinceOpen = true
-                }
+        snapshotFlow {
+            !scrollState.isProgrammaticScrolling &&
+                (listState.isScrollInProgress || listState.contentOffset < 0)
+        }.distinctUntilChanged().collect { userScrolling ->
+            if (userScrolling && latestInitialRevealReady) {
+                userScrolledSinceOpen = true
             }
+        }
     }
 
     LaunchedEffect(effectiveLoadingInitial) {
         if (effectiveLoadingInitial && !stayAtTop) {
             initialRevealReady = false
             hasScrolledInitialBottom = false
+            userScrolledSinceOpen = false
         }
     }
 
     val lastMessageId = messages.lastOrNull()?.id
-    LaunchedEffect(controller, conversationKey, effectiveLoadingInitial, messages.size, lastMessageId, stayAtTop) {
+    LaunchedEffect(
+        listState, controller, conversationKey, effectiveLoadingInitial,
+        messages.size, lastMessageId, expectedTotalItems, stayAtTop,
+    ) {
         if (stayAtTop || effectiveLoadingInitial) return@LaunchedEffect
         if (messages.isEmpty()) {
             if (!initialRevealReady) {
@@ -273,44 +298,50 @@ internal fun rememberChatInitialRevealState(
             return@LaunchedEffect
         }
         var readyAttempts = 0
-        while (readyAttempts < 16) {
+        var layoutReady = false
+        while (readyAttempts < 24) {
             val info = listState.layoutInfo
-            if (info.totalItemsCount > 0 && info.viewportEndOffset > 0 && info.visibleItemsInfo.isNotEmpty()) break
+            layoutReady = isInitialRevealLayoutReady(
+                totalItemsCount = info.totalItemsCount,
+                expectedTotalItems = expectedTotalItems,
+                viewportEndOffset = info.viewportEndOffset,
+                visibleItemsNotEmpty = info.visibleItemsInfo.isNotEmpty(),
+            )
+            if (layoutReady) break
             readyAttempts++
             withFrameNanos { }
         }
+        if (!layoutReady) return@LaunchedEffect
         if (userScrolledSinceOpen) {
             initialRevealReady = true
             return@LaunchedEffect
         }
-        programmaticScrolling = true
-        try {
+        scrollState.runProgrammaticScroll {
             scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-            if (!userScrolledSinceOpen && !scrollState.isNearBottom(thresholdPx = 16)) {
+            withFrameNanos { }
+            if (!userScrolledSinceOpen && !effectiveLoadingInitial && !scrollState.isNearBottom(thresholdPx = 16)) {
+                scrollLazyListToTrueBottom(listState, thresholdPx = 16)
+            }
+            if (!userScrolledSinceOpen && !effectiveLoadingInitial && !scrollState.isNearBottom(thresholdPx = 16)) {
                 delay(48)
                 if (!userScrolledSinceOpen && !effectiveLoadingInitial) {
                     scrollLazyListToTrueBottom(listState, thresholdPx = 16)
                 }
             }
-        } finally {
-            programmaticScrolling = false
         }
-        if (!effectiveLoadingInitial) {
+        if (!effectiveLoadingInitial && listState.layoutInfo.totalItemsCount >= expectedTotalItems) {
             hasScrolledInitialBottom = true
             initialRevealReady = true
         }
     }
 
-    LaunchedEffect(controller, conversationKey, effectiveLoadingInitial, stayAtTop) {
+    LaunchedEffect(listState, controller, conversationKey, effectiveLoadingInitial, stayAtTop) {
         if (stayAtTop || initialRevealReady || effectiveLoadingInitial) return@LaunchedEffect
         delay(1200)
         if (!initialRevealReady && !effectiveLoadingInitial) {
             if (latestMessageCount > 0 && !userScrolledSinceOpen) {
-                programmaticScrolling = true
-                try {
+                scrollState.runProgrammaticScroll {
                     scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-                } finally {
-                    programmaticScrolling = false
                 }
                 hasScrolledInitialBottom = true
             }
@@ -322,6 +353,6 @@ internal fun rememberChatInitialRevealState(
         initialRevealReady = initialRevealReady,
         hasScrolledInitialBottom = hasScrolledInitialBottom,
         userScrolledSinceOpen = userScrolledSinceOpen,
-        markUserScrolled = { userScrolledSinceOpen = true },
+        markUserScrolled = { if (latestInitialRevealReady) userScrolledSinceOpen = true },
     )
 }

@@ -108,6 +108,27 @@ internal fun lazyIndexOfNearestRemainingKey(
 internal const val CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP = 40f
 
 /**
+ * Resolves the top `contentPadding` band reserved for [LoadEarlierTopOverlay].
+ * Keeping this band constant from initial composition whenever a host wires pagination
+ * callbacks prevents a downward shift when live metadata flips `hasMoreEarlier` from
+ * `false` to `true` after a cached session opens at the bottom.
+ */
+internal fun resolveLoadEarlierBandDp(
+    pullToRefreshActive: Boolean,
+    hasLoadEarlierHandler: Boolean,
+    hasMoreEarlier: Boolean,
+    loadingEarlier: Boolean,
+    previouslyReserved: Boolean,
+): Float = if (
+    !pullToRefreshActive &&
+    (hasLoadEarlierHandler || hasMoreEarlier || loadingEarlier || previouslyReserved)
+) {
+    CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP
+} else {
+    0f
+}
+
+/**
  * Computes the screen-relative Y offset (px) for the load-earlier header overlay positioned
  * directly above `messages[0]` inside `LazyColumn`'s top `contentPadding` band.
  * Returns `null` when item 0 is not visible or has scrolled above the viewport.

@@ -10,7 +10,7 @@ owner: @kuikly-chat-team
 `scripts/check-public-api.sh` 会阻断新增 public 声明，并在收口后要求同步删除基线行。
 各库模块（含 Ohos `build.ohos.gradle.kts`）默认严格 `explicitApi()`；`scripts/check-layer-deps.sh` 规则 14 阻断 Warning 模式与属性开关。规则 17 阻断伞形 `api()` testing。
 
-**当前版本为 1.3.4，dump 是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
+**当前版本为 1.3.5，dump 是文本基线。** 不要把文本 dump 当成 binary / Native ABI 清单；版本变更与公开面变更仍分别由 `gradle.properties` 和 `scripts/public-api-baseline.txt` 校验。
 
 发布构件：
 
@@ -68,7 +68,7 @@ Stable 候选仍受 `explicitApi()` 和 baseline dump 约束；文本 dump 不�
 - `compose.agent.*`: `AgentRunTimelineGrouper`、`AgentCardTimelineStateReducer`、`AgentStrings`、`AgentInteractionDock`、`AgentGroupedTimeline`、`AgentTimelineDisplayRow`、`AgentFoldTiming`、`AgentFoldedReplies`、`AgentFoldViewMode`。
 - `compose.ui.*`: `ChatBottomSheet`；`ChatScreen` 新增 `listState` / `conversationKey` / `isLoadingInitial` / `loadingEarlier`；`ChatSlots` 新增 `topOverlayContent` / `floatingOverlayContent`。
 
-### 1.3.4 新增 Public Keep-Set 说明
+### 1.3.5 新增 Public Keep-Set 说明
 - `compose.core.*`: `ChatIntent.PrefetchEarlier`、`ChatController.prefetchEarlier()`、`ChatTheme.isDark` / `isDarkTheme`、`ChatController.streamCoalesceIntervalMs`。
 - `compose.ui.*`: `ChatTextSelectionMode`、`ChatFailedActionPlacement`、`ChatInitialScrollPosition`、`ChatMessageCustomAction`、`ChatVisibleContentAnchorBridge`、`ChatMessageTextSelectionSheet`，以及 `ChatScreenConfig` / `ChatCallbacks` 的预取阈值、右侧滚动条、输入区禁用/渐变遮罩与可扩展长按菜单配置项。
 - `compose.agent.*`: `AgentDisplayGroup.processHint`、`AgentStrings.reasoningOnlyHint`、`AgentRunProcessGroupSection` 的 `compactStyle` / `maxExpandedHeightDp`。

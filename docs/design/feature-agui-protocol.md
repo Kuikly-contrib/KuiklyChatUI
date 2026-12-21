@@ -6,7 +6,7 @@ owner: @kuikly-chat-team
 
 # Agent 流式数据接入（含 AG-UI）
 
-KuiklyChatUI 1.3.4 提供通用的流式消息接口、Agent 卡片模型和渲染组件。宿主负责连接后端、解析 AG-UI 或自有协议，并将事件转换为 UI 模型。当前版本未发布 AG-UI 解析器、会话状态机或 Compose 适配器；旧文档中的 `AgUiEventParser`、`AgUiSession`、`AgUiComposeBridge` 和 `AgUiLlmProvider` 不是可调用的 SDK API。
+KuiklyChatUI 1.3.5 提供通用的流式消息接口、Agent 卡片模型和渲染组件。宿主负责连接后端、解析 AG-UI 或自有协议，并将事件转换为 UI 模型。当前版本未发布 AG-UI 解析器、会话状态机或 Compose 适配器；旧文档中的 `AgUiEventParser`、`AgUiSession`、`AgUiComposeBridge` 和 `AgUiLlmProvider` 不是可调用的 SDK API。
 
 ## 映射到 ChatController
 

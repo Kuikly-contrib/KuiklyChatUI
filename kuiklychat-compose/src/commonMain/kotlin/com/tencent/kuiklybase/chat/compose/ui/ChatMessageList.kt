@@ -106,69 +106,9 @@ internal fun ChatMessageList(
     val listState = scrollState.listState
     val messages = state.messages
     val lastMessage = messages.lastOrNull()
-    val tailSignature = lastMessage?.let { Triple(it.id, it.status, it.parts) }
+    val tailSignature = lastMessage?.let { listOf(it.id, it.status, it.parts, it.metadata) }
     val effectiveLoadingInitial = isLoadingInitial || state.isInitialLoading
     val effectiveLoadingEarlier = loadingEarlier || state.isLoadingEarlier
-    val revealState = rememberChatInitialRevealState(
-        controller = controller,
-        conversationKey = conversationKey,
-        listState = listState,
-        scrollState = scrollState,
-        messages = messages,
-        effectiveLoadingInitial = effectiveLoadingInitial,
-        initialScrollPosition = config.initialScrollPosition,
-    )
-    val initialRevealReady = revealState.initialRevealReady
-    val hasScrolledInitialBottom = revealState.hasScrolledInitialBottom
-    val animatedNewIds = rememberNewTailEntranceIds(controller, conversationKey, messages, initialRevealReady)
-    var wasNearBottom by remember(controller, conversationKey) { mutableStateOf(true) }
-
-    LaunchedEffect(tailSignature, initialRevealReady) {
-        if (initialRevealReady && messages.isNotEmpty()) {
-            val isOutgoingTail = lastMessage != null &&
-                (lastMessage.outgoing || lastMessage.author.id == controller.currentUser.id)
-            if (isOutgoingTail) {
-                withFrameNanos { }
-                scrollState.scrollToBottom(force = true)
-            } else if (wasNearBottom) {
-                scrollState.scrollToBottomThrottled(force = true)
-            }
-        }
-    }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { scrollState.isNearBottom(thresholdPx = 120) }
-            .distinctUntilChanged()
-            .collect { near -> wasNearBottom = near }
-    }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { scrollState.isNearBottom(thresholdPx = 48) }
-            .distinctUntilChanged()
-            .collect { nearBottom ->
-                controller.dispatch(ChatIntent.SetListNearBottom(nearBottom))
-            }
-    }
-
-    val currentOnAtBottomChanged by rememberUpdatedState(callbacks.onAtBottomChanged)
-    val latestLoadingInitial by rememberUpdatedState(effectiveLoadingInitial)
-    val latestMessageCount by rememberUpdatedState(messages.size)
-    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
-    val latestHasScrolledInitialBottom by rememberUpdatedState(hasScrolledInitialBottom)
-    LaunchedEffect(controller, conversationKey, listState) {
-        snapshotFlow {
-            latestInitialRevealReady &&
-                !latestLoadingInitial &&
-                (latestMessageCount == 0 || latestHasScrolledInitialBottom) &&
-                scrollState.isNearBottom(thresholdPx = 48)
-        }.distinctUntilChanged().collect { atBottom ->
-            currentOnAtBottomChanged?.invoke(atBottom)
-        }
-    }
-    DisposableEffect(conversationKey) {
-        onDispose { currentOnAtBottomChanged?.invoke(false) }
-    }
-
     val pullToRefreshState = rememberChatPullRefreshBridge(isRefreshing = effectiveLoadingEarlier)
     val canPullLoadEarlier = config.enablePullToLoadEarlier &&
         pullToRefreshState.supportsPullRefresh &&
@@ -188,59 +128,94 @@ internal fun ChatMessageList(
     // In non-PTR mode messages[0] sits directly at lazy index 0 while top inset + load-earlier
     // live in contentPadding + overlay, letting LazyColumn's key anchor shift prepends in-frame.
     val topHeaderCount = if (pullToRefreshActive) 2 else 0
+    val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
+    val hasLoadEarlierHandler = callbacks.onLoadEarlier != null || callbacks.onPrefetchEarlier != null
     val topBandReservation = remember(controller, conversationKey) { BooleanArray(1) }
-    if (state.hasMoreEarlier || effectiveLoadingEarlier) topBandReservation[0] = true
-    val loadEarlierBandDp = if (!pullToRefreshActive && messages.isNotEmpty() && topBandReservation[0]) {
-        CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP
-    } else 0f
+    if (hasLoadEarlierHandler || state.hasMoreEarlier || effectiveLoadingEarlier) topBandReservation[0] = true
+    val loadEarlierBandDp = resolveLoadEarlierBandDp(
+        pullToRefreshActive, hasLoadEarlierHandler, state.hasMoreEarlier, effectiveLoadingEarlier, topBandReservation[0],
+    )
+    val revealState = rememberChatInitialRevealState(
+        controller = controller, conversationKey = conversationKey, listState = listState, scrollState = scrollState,
+        messages = messages, expectedTotalItems = topHeaderCount + messages.size + 1,
+        effectiveLoadingInitial = effectiveLoadingInitial, initialScrollPosition = config.initialScrollPosition,
+    )
+    val initialRevealReady = revealState.initialRevealReady
+    val hasScrolledInitialBottom = revealState.hasScrolledInitialBottom
+    val animatedNewIds = rememberNewTailEntranceIds(controller, conversationKey, messages, initialRevealReady)
+    var wasNearBottom by remember(controller, conversationKey) { mutableStateOf(true) }
+
+    LaunchedEffect(tailSignature, initialRevealReady) {
+        if (initialRevealReady && messages.isNotEmpty()) {
+            val isOutgoingTail = lastMessage != null &&
+                (lastMessage.outgoing || lastMessage.author.id == controller.currentUser.id)
+            if (isOutgoingTail || !revealState.userScrolledSinceOpen) {
+                withFrameNanos { }
+                scrollState.scrollToBottom(force = true)
+            } else if (wasNearBottom) {
+                scrollState.scrollToBottomThrottled(force = true)
+            }
+        }
+    }
+    LaunchedEffect(safeTopInsetDp, loadEarlierBandDp) {
+        if (initialRevealReady && !revealState.userScrolledSinceOpen && messages.isNotEmpty()) {
+            withFrameNanos { }
+            scrollState.scrollToBottom(force = true)
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { scrollState.isNearBottom(thresholdPx = 120) }
+            .distinctUntilChanged()
+            .collect { near -> wasNearBottom = near }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { scrollState.isNearBottom(thresholdPx = 48) }
+            .distinctUntilChanged()
+            .collect { nearBottom -> controller.dispatch(ChatIntent.SetListNearBottom(nearBottom)) }
+    }
+
+    val currentOnAtBottomChanged by rememberUpdatedState(callbacks.onAtBottomChanged)
+    val latestLoadingInitial by rememberUpdatedState(effectiveLoadingInitial)
+    val latestMessageCount by rememberUpdatedState(messages.size)
+    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
+    val latestHasScrolledInitialBottom by rememberUpdatedState(hasScrolledInitialBottom)
+    LaunchedEffect(controller, conversationKey, listState) {
+        snapshotFlow {
+            latestInitialRevealReady && !latestLoadingInitial &&
+                (latestMessageCount == 0 || latestHasScrolledInitialBottom) &&
+                scrollState.isNearBottom(thresholdPx = 48)
+        }.distinctUntilChanged().collect { atBottom -> currentOnAtBottomChanged?.invoke(atBottom) }
+    }
+    DisposableEffect(conversationKey) { onDispose { currentOnAtBottomChanged?.invoke(false) } }
 
     val isRestoringPrependAnchor = MaintainLoadEarlierScrollAnchor(
-        listState = listState,
-        conversationKey = conversationKey,
-        messages = messages,
-        topHeaderCount = topHeaderCount,
-        anchorBridge = callbacks.visibleContentAnchorBridge,
+        listState = listState, conversationKey = conversationKey, messages = messages,
+        topHeaderCount = topHeaderCount, anchorBridge = callbacks.visibleContentAnchorBridge,
     )
 
     LaunchedEffect(listState, onDismissKeyboard) {
         var wasScrolling = false
-        snapshotFlow { listState.isScrollInProgress }
-            .distinctUntilChanged()
-            .collect { scrolling ->
-                if (scrolling && !wasScrolling) onDismissKeyboard()
-                wasScrolling = scrolling
-            }
+        snapshotFlow { listState.isScrollInProgress }.distinctUntilChanged().collect { scrolling ->
+            if (scrolling && !wasScrolling) onDismissKeyboard()
+            wasScrolling = scrolling
+        }
     }
 
-    val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
     val effectiveTopThresholdPx = config.loadEarlierThresholdPx.coerceAtLeast(0)
     val loadEarlierTrigger = callbacks.onLoadEarlier ?: { controller.dispatch(ChatIntent.LoadEarlier) }
     val prefetchEarlierTrigger = callbacks.onPrefetchEarlier ?: { controller.dispatch(ChatIntent.PrefetchEarlier) }
     val prefetchTracker = remember(listState, controller, conversationKey) { ChatEarlierPrefetchTracker() }
-    val canTopPullLoadEarlier = initialRevealReady &&
-        !pullToRefreshActive &&
-        state.hasMoreEarlier &&
-        !effectiveLoadingEarlier &&
-        !effectiveLoadingInitial &&
-        !isRestoringPrependAnchor &&
-        messages.isNotEmpty()
+    val canTopPullLoadEarlier = initialRevealReady && !pullToRefreshActive && state.hasMoreEarlier &&
+        !effectiveLoadingEarlier && !effectiveLoadingInitial && !isRestoringPrependAnchor && messages.isNotEmpty()
     ChatEarlierPrefetchEffect(
-        listState = listState,
-        controller = controller,
-        conversationKey = conversationKey,
-        tracker = prefetchTracker,
-        initialRevealReady = initialRevealReady,
-        hasMoreEarlier = state.hasMoreEarlier,
-        messageCount = messages.size,
-        effectiveLoadingEarlier = effectiveLoadingEarlier,
-        effectiveLoadingInitial = effectiveLoadingInitial,
-        isRestoringPrependAnchor = isRestoringPrependAnchor,
-        pullToRefreshActive = pullToRefreshActive,
-        userScrolledSinceOpen = revealState.userScrolledSinceOpen,
-        topOffsetThresholdPx = effectiveTopThresholdPx,
-        config = config,
-        onPrefetchEarlier = prefetchEarlierTrigger,
-        onLoadEarlier = loadEarlierTrigger,
+        listState = listState, controller = controller, conversationKey = conversationKey, tracker = prefetchTracker,
+        initialRevealReady = initialRevealReady, hasMoreEarlier = state.hasMoreEarlier, messageCount = messages.size,
+        effectiveLoadingEarlier = effectiveLoadingEarlier, effectiveLoadingInitial = effectiveLoadingInitial,
+        isRestoringPrependAnchor = isRestoringPrependAnchor, pullToRefreshActive = pullToRefreshActive,
+        userScrolledSinceOpen = revealState.userScrolledSinceOpen, topOffsetThresholdPx = effectiveTopThresholdPx,
+        config = config, onPrefetchEarlier = prefetchEarlierTrigger, onLoadEarlier = loadEarlierTrigger,
     )
 
     val reserveSenderNameSpace = userResolution?.reserveSenderNameSpace == true
@@ -269,71 +244,59 @@ internal fun ChatMessageList(
                     revealState.markUserScrolled()
                     loadEarlierTrigger()
                 },
+                onUserDrag = revealState.markUserScrolled,
             ),
     ) {
-        LazyColumn(
-            state = listState,
-            contentPadding = if (pullToRefreshActive) {
-                PaddingValues(0.dp)
-            } else {
-                PaddingValues(top = (safeTopInsetDp + loadEarlierBandDp).dp)
-            },
-            beyondBoundsItemCount = config.beyondBoundsItemCount.coerceAtLeast(0),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            if (pullToRefreshActive) {
-                chatPullToRefreshItem(
-                    bridge = pullToRefreshState,
-                    onRefresh = {
-                        if (state.hasMoreEarlier && !effectiveLoadingEarlier) loadEarlierTrigger()
-                    },
-                    scrollState = listState,
-                    topInsetDp = safeTopInsetDp,
-                    theme = theme,
-                    strings = strings,
-                )
-                item(key = CHAT_LIST_LOAD_EARLIER_KEY, contentType = "top_header") {
-                    Column(modifier = Modifier.fillMaxWidth()) {}
-                }
-            }
-            itemsIndexed(
-                items = messages,
-                key = { _, message -> message.id },
-                contentType = { _, message ->
-                    when {
-                        rendererRegistry.rendererFor(message) != null -> "custom_renderer"
-                        message.containsSystemNotice -> "system_notice"
-                        message.outgoing || message.author.id == controller.currentUser.id -> "user_message"
-                        else -> "assistant_message"
-                    }
+        key(conversationKey) {
+            LazyColumn(
+                state = listState,
+                contentPadding = if (pullToRefreshActive) {
+                    PaddingValues(0.dp)
+                } else {
+                    PaddingValues(top = (safeTopInsetDp + loadEarlierBandDp).dp)
                 },
-            ) { index, rawMessage ->
-                key(rawMessage.id) {
-                    ChatMessageListItem(
-                        rawMessage = rawMessage,
-                        previous = messages.getOrNull(index - 1),
-                        next = messages.getOrNull(index + 1),
-                        nowMillis = displayClockMillis,
-                        controller = controller,
-                        theme = theme,
-                        strings = strings,
-                        config = config,
-                        slots = slots,
-                        callbacks = effectiveCallbacks,
-                        textRenderConfig = textRenderConfig,
-                        mediaRuntime = mediaRuntime,
-                        rendererRegistry = rendererRegistry,
-                        userResolution = userResolution,
-                        userCache = userCache,
-                        latestResolver = latestResolver,
-                        resolverAvailable = resolverAvailable,
-                        reserveSenderNameSpace = reserveSenderNameSpace,
-                        animateEntrance = rawMessage.id in animatedNewIds,
+                beyondBoundsItemCount = config.beyondBoundsItemCount.coerceAtLeast(0),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (pullToRefreshActive) {
+                    chatPullToRefreshItem(
+                        bridge = pullToRefreshState,
+                        onRefresh = { if (state.hasMoreEarlier && !effectiveLoadingEarlier) loadEarlierTrigger() },
+                        scrollState = listState, topInsetDp = safeTopInsetDp, theme = theme, strings = strings,
                     )
+                    item(key = CHAT_LIST_LOAD_EARLIER_KEY, contentType = "top_header") {
+                        Column(modifier = Modifier.fillMaxWidth()) {}
+                    }
                 }
-            }
-            item(key = CHAT_LIST_FOOTER_KEY, contentType = "bottom_spacer") {
-                Spacer(Modifier.height(12.dp))
+                itemsIndexed(
+                    items = messages,
+                    key = { _, message -> message.id },
+                    contentType = { _, message ->
+                        when {
+                            rendererRegistry.rendererFor(message) != null -> "custom_renderer"
+                            message.containsSystemNotice -> "system_notice"
+                            message.outgoing || message.author.id == controller.currentUser.id -> "user_message"
+                            else -> "assistant_message"
+                        }
+                    },
+                ) { index, rawMessage ->
+                    key(rawMessage.id) {
+                        ChatMessageListItem(
+                            rawMessage = rawMessage, previous = messages.getOrNull(index - 1),
+                            next = messages.getOrNull(index + 1), nowMillis = displayClockMillis,
+                            controller = controller, theme = theme, strings = strings, config = config,
+                            slots = slots, callbacks = effectiveCallbacks, textRenderConfig = textRenderConfig,
+                            mediaRuntime = mediaRuntime, rendererRegistry = rendererRegistry,
+                            userResolution = userResolution, userCache = userCache,
+                            latestResolver = latestResolver, resolverAvailable = resolverAvailable,
+                            reserveSenderNameSpace = reserveSenderNameSpace,
+                            animateEntrance = rawMessage.id in animatedNewIds,
+                        )
+                    }
+                }
+                item(key = CHAT_LIST_FOOTER_KEY, contentType = "bottom_spacer") {
+                    Spacer(Modifier.height(12.dp))
+                }
             }
         }
 
@@ -341,7 +304,11 @@ internal fun ChatMessageList(
             LoadEarlierTopOverlay(
                 listState = listState, state = state, loadingEarlier = effectiveLoadingEarlier,
                 safeTopInsetDp = safeTopInsetDp, loadEarlierBandDp = loadEarlierBandDp,
-                slots = slots, strings = strings, theme = theme, onLoadEarlier = loadEarlierTrigger,
+                slots = slots, strings = strings, theme = theme,
+                onLoadEarlier = {
+                    revealState.markUserScrolled()
+                    loadEarlierTrigger()
+                },
             )
         }
 

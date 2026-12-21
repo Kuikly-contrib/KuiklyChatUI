@@ -1,5 +1,8 @@
 package com.tencent.kuiklybase.chat.compose.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +127,20 @@ public class ChatListScrollState(
 ) {
     private var activeScrollJob: Job? = null
     private var throttledScrollJob: Job? = null
+    private var programmaticScrollDepth by mutableIntStateOf(0)
+
+    /** True while a library-initiated scroll is in flight so user-scroll observers ignore it. */
+    internal val isProgrammaticScrolling: Boolean
+        get() = programmaticScrollDepth > 0
+
+    internal suspend inline fun <T> runProgrammaticScroll(block: () -> T): T {
+        programmaticScrollDepth += 1
+        return try {
+            block()
+        } finally {
+            programmaticScrollDepth = (programmaticScrollDepth - 1).coerceAtLeast(0)
+        }
+    }
 
     public fun isNearBottom(thresholdPx: Int = 0): Boolean {
         val info = listState.layoutInfo
@@ -144,7 +161,7 @@ public class ChatListScrollState(
         throttledScrollJob = null
         activeScrollJob?.cancel()
         activeScrollJob = scope.launch {
-            scrollLazyListToTrueBottom(listState)
+            runProgrammaticScroll { scrollLazyListToTrueBottom(listState) }
         }
     }
 
@@ -155,7 +172,7 @@ public class ChatListScrollState(
         if (throttledScrollJob?.isActive == true) return
         throttledScrollJob = scope.launch {
             if (minIntervalMs > 0L) kotlinx.coroutines.delay(minIntervalMs)
-            scrollLazyListToTrueBottom(listState)
+            runProgrammaticScroll { scrollLazyListToTrueBottom(listState) }
         }
     }
 }
