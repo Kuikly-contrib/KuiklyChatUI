@@ -14,9 +14,12 @@ import com.tencent.kuikly.compose.foundation.layout.Row
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
+import com.tencent.kuikly.compose.foundation.layout.offset
 import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.layout.size
+import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.foundation.shape.CircleShape
+import com.tencent.kuikly.compose.extension.contentOffset
 import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
@@ -25,9 +28,15 @@ import com.tencent.kuikly.compose.ui.draw.alpha
 import com.tencent.kuikly.compose.ui.graphics.Brush
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
+import com.tencent.kuikly.compose.ui.layout.onSizeChanged
+import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuikly.compose.ui.unit.Dp
+import com.tencent.kuikly.compose.ui.unit.IntOffset
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatIntent
 import com.tencent.kuiklybase.chat.compose.core.ChatState
@@ -94,6 +103,83 @@ internal fun lazyIndexOfNearestRemainingKey(
     val originalIndex = messageIds.indexOf(missingKey)
     if (originalIndex >= 0) return chatMessageLazyIndex(originalIndex, headerCount)
     return chatMessageLazyIndex(0, headerCount)
+}
+
+internal const val CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP = 40f
+
+/**
+ * Computes the screen-relative Y offset (px) for the load-earlier header overlay positioned
+ * directly above `messages[0]` inside `LazyColumn`'s top `contentPadding` band.
+ * Returns `null` when item 0 is not visible or has scrolled above the viewport.
+ */
+internal fun computeLoadEarlierOverlayOffsetYPx(
+    item0OffsetPx: Int?,
+    safeTopInsetPx: Int,
+    bandHeightPx: Int,
+    measuredOverlayHeightPx: Int,
+    nativeContentOffsetDp: Int,
+    density: Float,
+): Int? {
+    if (item0OffsetPx == null) return null
+    val effectiveHeight = if (measuredOverlayHeightPx > 0) measuredOverlayHeightPx else bandHeightPx
+    val overscrollDownPx = ((-nativeContentOffsetDp).coerceAtLeast(0) * density).roundToInt()
+    val y = safeTopInsetPx + bandHeightPx - effectiveHeight + item0OffsetPx + overscrollDownPx
+    return if (y + effectiveHeight <= 0) null else y
+}
+
+/**
+ * Renders [LoadEarlierSection] in the top `contentPadding` band above `messages[0]` so
+ * `messages[0]` stays at lazy index 0. Keeping the first real message at index 0 lets
+ * Kuikly Compose's key-based scroll anchoring shift prepended pages in the exact same
+ * measure pass with zero flash and zero manual `scrollToItem` jump.
+ */
+@Composable
+internal fun LoadEarlierTopOverlay(
+    listState: LazyListState,
+    state: ChatState,
+    loadingEarlier: Boolean,
+    safeTopInsetDp: Float,
+    loadEarlierBandDp: Float,
+    slots: ChatSlots,
+    strings: ChatStrings,
+    theme: ChatTheme,
+    onLoadEarlier: () -> Unit,
+) {
+    val showContent = state.isInitialLoading || loadingEarlier ||
+        (state.hasMoreEarlier && state.messages.isNotEmpty())
+    if (!showContent) return
+    val hasItemZeroVisible by remember(listState) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.index == 0 } }
+    }
+    if (!hasItemZeroVisible) return
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val safeTopPx = (safeTopInsetDp * density).roundToInt()
+    val bandPx = (loadEarlierBandDp * density).roundToInt()
+    var measuredHeightPx by remember { mutableIntStateOf(bandPx) }
+    val hiddenOffsetY = -(measuredHeightPx.coerceAtLeast(bandPx) + 64)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { size ->
+                if (size.height > 0 && size.height != measuredHeightPx) {
+                    measuredHeightPx = size.height
+                }
+            }
+            .offset {
+                val item0Offset = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset
+                val y = computeLoadEarlierOverlayOffsetYPx(
+                    item0OffsetPx = item0Offset,
+                    safeTopInsetPx = safeTopPx,
+                    bandHeightPx = bandPx,
+                    measuredOverlayHeightPx = measuredHeightPx,
+                    nativeContentOffsetDp = listState.contentOffset,
+                    density = density,
+                )
+                IntOffset(0, y ?: hiddenOffsetY)
+            },
+    ) {
+        LoadEarlierSection(state, loadingEarlier, slots, strings, theme, onLoadEarlier)
+    }
 }
 
 @Composable

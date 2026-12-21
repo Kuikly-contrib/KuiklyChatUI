@@ -6,9 +6,9 @@ owner: @kuikly-chat-team
 
 # KuiklyChat UI — API Reference
 
-> This reference covers the Kotlin SDK's current entry points. The base version `1.3.3` comes from `gradle.properties` (`MAVEN_VERSION`) and does not imply a binary ABI guarantee.
+> This reference covers the Kotlin SDK's current entry points. The base version `1.3.4` comes from `gradle.properties` (`MAVEN_VERSION`) and does not imply a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.3.3-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.3.3-2.1.21`. HarmonyOS uses `1.3.3-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.3.4-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.3.4-2.1.21`. HarmonyOS uses `1.3.4-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 

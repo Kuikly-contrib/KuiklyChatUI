@@ -143,4 +143,128 @@ class ChatLoadEarlierAnchorTest {
             ),
         )
     }
+
+    @Test
+    fun prefetchTrackerLoadsOnFirstFlickToTopAndReArmsWithoutCascadingAfterRestore() {
+        val tracker = ChatEarlierPrefetchTracker()
+        fun snap(
+            index: Int,
+            offset: Int = 0,
+            inProgress: Boolean = false,
+            userScrolled: Boolean = true,
+            loading: Boolean = false,
+            restoring: Boolean = false,
+            count: Int = 10,
+        ) = ChatEarlierScrollSnapshot(
+            firstVisibleIndex = index,
+            firstVisibleScrollOffset = offset,
+            isScrollInProgress = inProgress,
+            userScrolledSinceOpen = userScrolled,
+            initialRevealReady = true,
+            hasMoreEarlier = true,
+            loadingEarlier = loading,
+            loadingInitial = false,
+            restoringAnchor = restoring,
+            pullToRefreshActive = false,
+            messageCount = count,
+        )
+
+        // 1. Open short 10-row session at bottom (index = 4), user has not scrolled yet.
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 4, userScrolled = false), 16, 2, 120, true),
+        )
+        // 2. First flick arrives at (0, 0) right as userScrolledSinceOpen flips true (even if inProgress arrived 1 frame earlier).
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 0, inProgress = true, userScrolled = false), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            tracker.onSnapshot(snap(index = 0, inProgress = true, userScrolled = true), 16, 2, 120, true),
+        )
+        // 3. Loading + anchor restoration runs, moving viewport back to index = 10; settling must NOT cascade Page 2.
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 0, loading = true, count = 10), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 10, restoring = true, count = 20), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 10, restoring = false, count = 20), 16, 2, 120, true),
+        )
+        // 4. Subsequent upward drag from 10 -> 0 triggers Page 2 cleanly.
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            tracker.onSnapshot(snap(index = 0, inProgress = true, count = 20), 16, 2, 120, true),
+        )
+        // 5. If a request failed and user is idle at (0, 0), starting a fresh drag at top triggers retry immediately.
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            tracker.onSnapshot(snap(index = 0, inProgress = false, loading = false, count = 20), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            tracker.onSnapshot(snap(index = 0, inProgress = true, loading = false, count = 20), 16, 2, 120, true),
+        )
+
+        // 6. On iOS, pulling down at top drives nativeContentOffsetDp < 0 while isScrollInProgress stays false.
+        val iosTracker = ChatEarlierPrefetchTracker()
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            iosTracker.onSnapshot(
+                snap(index = 0, inProgress = false, count = 10).copy(nativeContentOffsetDp = 0),
+                16, 2, 120, true,
+            ),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            iosTracker.onSnapshot(
+                snap(index = 0, inProgress = false, count = 10).copy(nativeContentOffsetDp = -12),
+                16, 2, 120, true,
+            ),
+        )
+        // Continuing the same overscroll pull deeper (-12 -> -30) does NOT fire a duplicate load before release.
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            iosTracker.onSnapshot(
+                snap(index = 0, inProgress = false, count = 10).copy(nativeContentOffsetDp = -30),
+                16, 2, 120, true,
+            ),
+        )
+        // Releasing back to 0 re-arms overscroll pull so a subsequent pull triggers cleanly.
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            iosTracker.onSnapshot(
+                snap(index = 0, inProgress = false, count = 10).copy(nativeContentOffsetDp = 0),
+                16, 2, 120, true,
+            ),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            iosTracker.onSnapshot(
+                snap(index = 0, inProgress = false, count = 10).copy(nativeContentOffsetDp = -10),
+                16, 2, 120, true,
+            ),
+        )
+
+        // 7. A 0ms off-screen buffer mount at index 2 that collapses into an existing run (no loading/restoring)
+        // must NOT swallow the subsequent arrival at index 0.
+        val zeroMsTracker = ChatEarlierPrefetchTracker()
+        assertEquals(
+            ChatEarlierPrefetchAction.NONE,
+            zeroMsTracker.onSnapshot(snap(index = 5, inProgress = true, count = 10), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            zeroMsTracker.onSnapshot(snap(index = 2, inProgress = true, count = 10), 16, 2, 120, true),
+        )
+        assertEquals(
+            ChatEarlierPrefetchAction.LOAD_EARLIER,
+            zeroMsTracker.onSnapshot(snap(index = 0, inProgress = true, count = 10), 16, 2, 120, true),
+        )
+    }
 }

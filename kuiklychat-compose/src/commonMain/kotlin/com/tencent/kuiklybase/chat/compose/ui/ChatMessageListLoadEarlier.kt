@@ -3,7 +3,7 @@ package com.tencent.kuiklybase.chat.compose.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -134,7 +134,7 @@ internal fun MaintainLoadEarlierScrollAnchor(
     anchorBridge: ChatVisibleContentAnchorBridge? = null,
 ): Boolean {
     val tracker = remember(listState, conversationKey) { PrependAnchorTracker() }
-    var restoringInEffect by remember(listState, conversationKey) { mutableStateOf(false) }
+    var completedPrependToken by remember(listState, conversationKey) { mutableIntStateOf(0) }
 
     val currentFirstId = messages.firstOrNull()?.id
     val isPrepend = isHeadPrependTransition(
@@ -187,7 +187,6 @@ internal fun MaintainLoadEarlierScrollAnchor(
         val anchor = tracker.pendingAnchor
         val messageIds = tracker.pendingMessageIds
         val headerCount = tracker.pendingTopHeaderCount
-        restoringInEffect = true
         try {
             if (anchor != null && messageIds.isNotEmpty()) {
                 val targetIndex = lazyIndexOfMessageKey(messageIds, anchor.messageKey, headerCount)
@@ -229,10 +228,11 @@ internal fun MaintainLoadEarlierScrollAnchor(
                 tracker.pendingAnchor = null
                 tracker.latestAnchor = captureAnchorFromLayout(listState, tracker.committedIds)
                 tracker.restoring = false
-                restoringInEffect = false
+                // Monotonic token commit guarantees recomposition even when the try block finishes synchronously.
+                completedPrependToken = prependToken
             }
         }
     }
 
-    return isPrepend || tracker.restoring || restoringInEffect
+    return isPrepend || tracker.prependToken != completedPrependToken
 }

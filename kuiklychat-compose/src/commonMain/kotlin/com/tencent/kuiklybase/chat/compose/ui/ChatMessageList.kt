@@ -6,10 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -18,9 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.foundation.ExperimentalFoundationApi
-import com.tencent.kuikly.compose.foundation.gestures.awaitFirstDown
 import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Column
+import com.tencent.kuikly.compose.foundation.layout.PaddingValues
 import com.tencent.kuikly.compose.foundation.layout.Spacer
 import com.tencent.kuikly.compose.foundation.layout.fillMaxHeight
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
@@ -31,15 +29,10 @@ import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.foundation.lazy.itemsIndexed
-import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
-import com.tencent.kuikly.compose.ui.input.pointer.PointerEventPass
-import com.tencent.kuikly.compose.ui.input.pointer.changedToUpIgnoreConsumed
-import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import com.tencent.kuikly.compose.ui.unit.dp
-import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatIntent
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
@@ -79,21 +72,11 @@ public fun ChatMessageList(
     val scrollState = remember(listState, scope) { ChatListScrollState(listState, scope) }
     val mediaRuntime = rememberChatMediaRuntime(mediaConfig)
     ChatMessageList(
-        controller = controller,
-        scrollState = scrollState,
-        theme = theme,
-        strings = strings,
-        config = config,
-        slots = slots,
-        callbacks = callbacks,
-        textRenderConfig = textRenderConfig,
-        mediaRuntime = mediaRuntime,
-        rendererRegistry = rendererRegistry,
-        conversationKey = conversationKey,
-        isLoadingInitial = isLoadingInitial,
-        loadingEarlier = loadingEarlier,
-        onDismissKeyboard = onDismissKeyboard,
-        modifier = modifier,
+        controller = controller, scrollState = scrollState, theme = theme, strings = strings,
+        config = config, slots = slots, callbacks = callbacks, textRenderConfig = textRenderConfig,
+        mediaRuntime = mediaRuntime, rendererRegistry = rendererRegistry, conversationKey = conversationKey,
+        isLoadingInitial = isLoadingInitial, loadingEarlier = loadingEarlier,
+        onDismissKeyboard = onDismissKeyboard, modifier = modifier,
     )
 }
 
@@ -202,7 +185,14 @@ internal fun ChatMessageList(
         }
     }
     val pullToRefreshActive = canPullLoadEarlier && (wantPullToRefresh || keepPullToRefreshMounted)
-    val topHeaderCount = if (pullToRefreshActive) 2 else 1
+    // In non-PTR mode messages[0] sits directly at lazy index 0 while top inset + load-earlier
+    // live in contentPadding + overlay, letting LazyColumn's key anchor shift prepends in-frame.
+    val topHeaderCount = if (pullToRefreshActive) 2 else 0
+    val topBandReservation = remember(controller, conversationKey) { BooleanArray(1) }
+    if (state.hasMoreEarlier || effectiveLoadingEarlier) topBandReservation[0] = true
+    val loadEarlierBandDp = if (!pullToRefreshActive && messages.isNotEmpty() && topBandReservation[0]) {
+        CHAT_LOAD_EARLIER_OVERLAY_HEIGHT_DP
+    } else 0f
 
     val isRestoringPrependAnchor = MaintainLoadEarlierScrollAnchor(
         listState = listState,
@@ -222,21 +212,32 @@ internal fun ChatMessageList(
             }
     }
 
+    val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
+    val effectiveTopThresholdPx = config.loadEarlierThresholdPx.coerceAtLeast(0)
     val loadEarlierTrigger = callbacks.onLoadEarlier ?: { controller.dispatch(ChatIntent.LoadEarlier) }
     val prefetchEarlierTrigger = callbacks.onPrefetchEarlier ?: { controller.dispatch(ChatIntent.PrefetchEarlier) }
+    val prefetchTracker = remember(listState, controller, conversationKey) { ChatEarlierPrefetchTracker() }
+    val canTopPullLoadEarlier = initialRevealReady &&
+        !pullToRefreshActive &&
+        state.hasMoreEarlier &&
+        !effectiveLoadingEarlier &&
+        !effectiveLoadingInitial &&
+        !isRestoringPrependAnchor &&
+        messages.isNotEmpty()
     ChatEarlierPrefetchEffect(
         listState = listState,
         controller = controller,
         conversationKey = conversationKey,
+        tracker = prefetchTracker,
         initialRevealReady = initialRevealReady,
         hasMoreEarlier = state.hasMoreEarlier,
         messageCount = messages.size,
-        oldestMessageId = messages.firstOrNull()?.id,
         effectiveLoadingEarlier = effectiveLoadingEarlier,
         effectiveLoadingInitial = effectiveLoadingInitial,
         isRestoringPrependAnchor = isRestoringPrependAnchor,
         pullToRefreshActive = pullToRefreshActive,
         userScrolledSinceOpen = revealState.userScrolledSinceOpen,
+        topOffsetThresholdPx = effectiveTopThresholdPx,
         config = config,
         onPrefetchEarlier = prefetchEarlierTrigger,
         onLoadEarlier = loadEarlierTrigger,
@@ -244,7 +245,6 @@ internal fun ChatMessageList(
 
     val reserveSenderNameSpace = userResolution?.reserveSenderNameSpace == true
     val showEmpty = messages.isEmpty() && !effectiveLoadingInitial
-    val safeTopInsetDp = config.topContentPaddingDp.coerceAtLeast(0f)
 
     ChatMessageSelectionHost(enabled = config.enableMessageSelection, theme = theme, strings = strings, config = config, callbacks = callbacks, modifier = modifier.fillMaxSize()) { effectiveCallbacks ->
     androidx.compose.runtime.CompositionLocalProvider(
@@ -256,26 +256,28 @@ internal fun ChatMessageList(
         enabled = config.showTime || config.showDateSeparators,
     )
 
-    Box(modifier = Modifier.fillMaxSize().pointerInput(onDismissKeyboard) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val downPos = down.position
-                        while (true) {
-                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (change.changedToUpIgnoreConsumed()) {
-                                if ((change.position - downPos).getDistance() < 24f) onDismissKeyboard()
-                                break
-                            }
-                            if (!change.pressed) break
-                        }
-                    }
-                }
-            },
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .chatMessageListPointerObserver(
+                listState = listState,
+                tracker = prefetchTracker,
+                loadEarlierThresholdPx = effectiveTopThresholdPx,
+                canLoadEarlier = canTopPullLoadEarlier,
+                onDismissKeyboard = onDismissKeyboard,
+                onTopPullLoadEarlier = {
+                    revealState.markUserScrolled()
+                    loadEarlierTrigger()
+                },
+            ),
     ) {
         LazyColumn(
             state = listState,
+            contentPadding = if (pullToRefreshActive) {
+                PaddingValues(0.dp)
+            } else {
+                PaddingValues(top = (safeTopInsetDp + loadEarlierBandDp).dp)
+            },
             beyondBoundsItemCount = config.beyondBoundsItemCount.coerceAtLeast(0),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -290,15 +292,8 @@ internal fun ChatMessageList(
                     theme = theme,
                     strings = strings,
                 )
-            }
-            item(key = CHAT_LIST_LOAD_EARLIER_KEY, contentType = "top_header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (!pullToRefreshActive && safeTopInsetDp > 0f) {
-                        Spacer(Modifier.height(safeTopInsetDp.dp))
-                    }
-                    if (!pullToRefreshActive) {
-                        LoadEarlierSection(state, effectiveLoadingEarlier, slots, strings, theme, loadEarlierTrigger)
-                    }
+                item(key = CHAT_LIST_LOAD_EARLIER_KEY, contentType = "top_header") {
+                    Column(modifier = Modifier.fillMaxWidth()) {}
                 }
             }
             itemsIndexed(
@@ -342,6 +337,14 @@ internal fun ChatMessageList(
             }
         }
 
+        if (!pullToRefreshActive && initialRevealReady) {
+            LoadEarlierTopOverlay(
+                listState = listState, state = state, loadingEarlier = effectiveLoadingEarlier,
+                safeTopInsetDp = safeTopInsetDp, loadEarlierBandDp = loadEarlierBandDp,
+                slots = slots, strings = strings, theme = theme, onLoadEarlier = loadEarlierTrigger,
+            )
+        }
+
         if (showEmpty) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 slots.emptyContent?.invoke() ?: EmptyChatContent(strings, theme)
@@ -370,7 +373,7 @@ internal fun ChatMessageList(
                     when {
                         lazyIndex < 0 -> null
                         pullToRefreshActive && lazyIndex == 0 -> CHAT_LIST_PULL_REFRESH_KEY
-                        lazyIndex == topHeaderCount - 1 -> CHAT_LIST_LOAD_EARLIER_KEY
+                        pullToRefreshActive && lazyIndex == 1 -> CHAT_LIST_LOAD_EARLIER_KEY
                         msgIndex in messages.indices -> messages[msgIndex].id
                         msgIndex == messages.size -> CHAT_LIST_FOOTER_KEY
                         else -> null

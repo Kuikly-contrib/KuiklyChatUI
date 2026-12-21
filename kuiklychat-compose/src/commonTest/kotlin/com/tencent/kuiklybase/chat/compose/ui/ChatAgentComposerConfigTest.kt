@@ -1,5 +1,6 @@
 package com.tencent.kuiklybase.chat.compose.ui
 
+import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,6 +33,39 @@ class ChatAgentComposerConfigTest {
         assertTrue(agentConfig.isExternalGenerating)
         assertEquals("Queueing...", agentConfig.composerPlaceholderWhenGenerating)
         assertEquals("Sending...", agentConfig.composerPlaceholderWhenSending)
+    }
+
+    @Test
+    fun disabledIdleComposerKeepsDefaultInputPlaceholderInsteadOfGeneratingCopy() {
+        val strings = ChatStrings.Default.copy(inputPlaceholder = "输入消息", sending = "正在发送…")
+        val baseConfig = ChatScreenConfig.Default.copy(
+            composerPlaceholderWhenGenerating = "Agent 回复中，发送将加入队列…",
+            composerPlaceholderWhenSending = "正在发送…",
+        )
+        assertEquals(
+            "输入消息",
+            resolveAgentComposerPlaceholder(
+                isSending = false,
+                config = baseConfig.copy(composerInputEnabled = false, isExternalGenerating = false),
+                strings = strings,
+            ),
+        )
+        assertEquals(
+            "Agent 回复中，发送将加入队列…",
+            resolveAgentComposerPlaceholder(
+                isSending = false,
+                config = baseConfig.copy(composerInputEnabled = false, isExternalGenerating = true),
+                strings = strings,
+            ),
+        )
+        assertEquals(
+            "正在发送…",
+            resolveAgentComposerPlaceholder(
+                isSending = true,
+                config = baseConfig.copy(composerInputEnabled = false, isExternalGenerating = true),
+                strings = strings,
+            ),
+        )
     }
 
     @Test

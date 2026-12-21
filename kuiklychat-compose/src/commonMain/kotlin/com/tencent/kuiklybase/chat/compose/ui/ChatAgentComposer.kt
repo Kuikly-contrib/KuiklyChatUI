@@ -190,12 +190,11 @@ public fun ChatAgentComposer(
         focusRequester.requestFocus()
         keyboardController?.show()
     }
-    val placeholderText = when {
-        isSending -> config.composerPlaceholderWhenSending ?: strings.sending
-        !config.composerInputEnabled -> config.composerPlaceholderWhenGenerating ?: strings.inputPlaceholder
-        config.isExternalGenerating -> config.composerPlaceholderWhenGenerating ?: strings.inputPlaceholder
-        else -> strings.inputPlaceholder
-    }
+    val placeholderText = resolveAgentComposerPlaceholder(
+        isSending = isSending,
+        config = config,
+        strings = strings,
+    )
 
     Column(
         modifier = modifier
@@ -355,4 +354,14 @@ public fun ChatAgentComposer(
             }
         }
     }
+}
+
+internal fun resolveAgentComposerPlaceholder(
+    isSending: Boolean,
+    config: ChatScreenConfig,
+    strings: ChatStrings,
+): String = when {
+    isSending -> config.composerPlaceholderWhenSending ?: strings.sending
+    config.isExternalGenerating -> config.composerPlaceholderWhenGenerating ?: strings.inputPlaceholder
+    else -> strings.inputPlaceholder
 }

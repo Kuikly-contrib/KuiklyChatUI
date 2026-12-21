@@ -11,7 +11,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import com.tencent.kuikly.compose.extension.contentOffset
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
+import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.compose.ui.geometry.Offset
+import com.tencent.kuikly.compose.ui.input.pointer.PointerEventPass
+import com.tencent.kuikly.compose.ui.input.pointer.PointerId
+import com.tencent.kuikly.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
+import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuiklybase.chat.compose.core.ChatClock
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage
@@ -20,58 +28,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val OFFSCREEN_PREFETCH_WARMUP_DELAY_MS = 350L
 private const val DISPLAY_CLOCK_TICK_MS = 60_000L
-
-/**
- * Pure decision helper for forward-layout LazyColumn earlier-history mounting.
- *
- * - Strictly requires active upward movement (or a prior upward entry into the prefetch zone)
- *   so restarting the effect after a prepend or pausing at index 0 never cascades across all pages.
- * - Blocks all triggers while [isRestoringAnchor] is true so the viewport settles back on the
- *   pre-prepend message before another page can be requested.
- * - When [deferDuringScroll] is true and the list is scrolling, mounting waits until scroll
- *   settles unless the viewport is within [immediateThreshold] of the top edge or at absolute top.
- */
-internal fun shouldTriggerEarlierMount(
-    firstVisibleItemIndex: Int,
-    previousFirstVisibleItemIndex: Int,
-    firstVisibleScrollOffset: Int = 0,
-    previousFirstVisibleScrollOffset: Int = firstVisibleScrollOffset,
-    loadEarlierThresholdPx: Int = 120,
-    userScrolledSinceOpen: Boolean,
-    hasMoreEarlier: Boolean,
-    loadingEarlier: Boolean,
-    isLoadingInitial: Boolean,
-    isRestoringAnchor: Boolean = false,
-    messageCount: Int,
-    prefetchThreshold: Int,
-    immediateThreshold: Int,
-    isScrollInProgress: Boolean,
-    scrolledUpNearTop: Boolean,
-    deferDuringScroll: Boolean,
-): Boolean {
-    if (!userScrolledSinceOpen || !hasMoreEarlier || loadingEarlier || isLoadingInitial ||
-        isRestoringAnchor || messageCount <= 0
-    ) {
-        return false
-    }
-    val movedUp = firstVisibleItemIndex < previousFirstVisibleItemIndex ||
-        (firstVisibleItemIndex == previousFirstVisibleItemIndex &&
-            firstVisibleScrollOffset < previousFirstVisibleScrollOffset)
-    val atAbsoluteTop = firstVisibleItemIndex == 0 &&
-        firstVisibleScrollOffset <= loadEarlierThresholdPx.coerceAtLeast(0)
-    if (atAbsoluteTop && (movedUp || scrolledUpNearTop)) {
-        return true
-    }
-    if (firstVisibleItemIndex > prefetchThreshold.coerceAtLeast(0)) return false
-    if (!deferDuringScroll) {
-        return movedUp
-    }
-    return if (isScrollInProgress) {
-        firstVisibleItemIndex <= immediateThreshold.coerceAtLeast(0) && movedUp
-    } else {
-        scrolledUpNearTop && firstVisibleItemIndex <= previousFirstVisibleItemIndex
-    }
-}
 
 /**
  * Minute-granularity clock state decoupled from [messages.size] so appending or prepending messages
@@ -99,22 +55,32 @@ internal fun ChatEarlierPrefetchEffect(
     listState: LazyListState,
     controller: ChatController,
     conversationKey: String,
+    tracker: ChatEarlierPrefetchTracker,
     initialRevealReady: Boolean,
     hasMoreEarlier: Boolean,
     messageCount: Int,
-    oldestMessageId: String?,
     effectiveLoadingEarlier: Boolean,
     effectiveLoadingInitial: Boolean,
     isRestoringPrependAnchor: Boolean,
     pullToRefreshActive: Boolean,
     userScrolledSinceOpen: Boolean,
+    topOffsetThresholdPx: Int,
     config: ChatScreenConfig,
     onPrefetchEarlier: () -> Unit,
     onLoadEarlier: () -> Unit,
 ) {
     val latestPrefetch by rememberUpdatedState(onPrefetchEarlier)
     val latestLoad by rememberUpdatedState(onLoadEarlier)
-    var lastTriggeredOldestId by remember(controller, conversationKey) { mutableStateOf<String?>(null) }
+    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
+    val latestHasMore by rememberUpdatedState(hasMoreEarlier)
+    val latestLoadingEarlier by rememberUpdatedState(effectiveLoadingEarlier)
+    val latestLoadingInitial by rememberUpdatedState(effectiveLoadingInitial)
+    val latestRestoringAnchor by rememberUpdatedState(isRestoringPrependAnchor)
+    val latestPullToRefresh by rememberUpdatedState(pullToRefreshActive)
+    val latestUserScrolled by rememberUpdatedState(userScrolledSinceOpen)
+    val latestMessageCount by rememberUpdatedState(messageCount)
+    val latestTopThresholdPx by rememberUpdatedState(topOffsetThresholdPx.coerceAtLeast(0))
+    val latestConfig by rememberUpdatedState(config)
 
     // Warm up one off-screen history page shortly after the initial viewport settles.
     LaunchedEffect(conversationKey, initialRevealReady, hasMoreEarlier, effectiveLoadingInitial, messageCount > 0) {
@@ -125,84 +91,119 @@ internal fun ChatEarlierPrefetchEffect(
         latestPrefetch()
     }
 
-    LaunchedEffect(
-        listState,
-        controller,
-        conversationKey,
-        initialRevealReady,
-        hasMoreEarlier,
-        messageCount,
-        oldestMessageId,
-        effectiveLoadingEarlier,
-        effectiveLoadingInitial,
-        isRestoringPrependAnchor,
-        pullToRefreshActive,
-        userScrolledSinceOpen,
-        config.prefetchEarlierIndexThreshold,
-        config.immediateMountIndexThreshold,
-        config.deferPrependDuringScroll,
-        config.loadEarlierThresholdPx,
-    ) {
-        if (pullToRefreshActive || !initialRevealReady || !hasMoreEarlier ||
-            effectiveLoadingEarlier || effectiveLoadingInitial || isRestoringPrependAnchor || messageCount <= 0
-        ) {
-            return@LaunchedEffect
-        }
-        var previousFirstVisible = listState.firstVisibleItemIndex
-        var previousScrollOffset = listState.firstVisibleItemScrollOffset
-        var scrolledUpNearTop = false
-        var observedInitialPosition = false
-        val threshold = config.prefetchEarlierIndexThreshold.coerceAtLeast(0)
+    LaunchedEffect(listState, controller, conversationKey) {
         snapshotFlow {
-            Triple(
-                listState.firstVisibleItemIndex,
-                listState.firstVisibleItemScrollOffset,
-                listState.isScrollInProgress,
+            ChatEarlierScrollSnapshot(
+                firstVisibleIndex = listState.firstVisibleItemIndex,
+                firstVisibleScrollOffset = listState.firstVisibleItemScrollOffset,
+                nativeContentOffsetDp = listState.contentOffset,
+                isScrollInProgress = listState.isScrollInProgress,
+                userScrolledSinceOpen = latestUserScrolled,
+                initialRevealReady = latestInitialRevealReady,
+                hasMoreEarlier = latestHasMore,
+                loadingEarlier = latestLoadingEarlier,
+                loadingInitial = latestLoadingInitial,
+                restoringAnchor = latestRestoringAnchor,
+                pullToRefreshActive = latestPullToRefresh,
+                messageCount = latestMessageCount,
             )
-        }.distinctUntilChanged().collect { (firstVisible, scrollOffset, inProgress) ->
-            if (!observedInitialPosition) {
-                observedInitialPosition = true
-                previousFirstVisible = firstVisible
-                previousScrollOffset = scrollOffset
-                if (firstVisible > threshold) {
-                    lastTriggeredOldestId = null
+        }.distinctUntilChanged().collect { snap ->
+            val cfg = latestConfig
+            when (
+                tracker.onSnapshot(
+                    snapshot = snap,
+                    prefetchThreshold = cfg.prefetchEarlierIndexThreshold,
+                    immediateThreshold = cfg.immediateMountIndexThreshold,
+                    loadEarlierThresholdPx = latestTopThresholdPx,
+                    deferDuringScroll = cfg.deferPrependDuringScroll,
+                )
+            ) {
+                ChatEarlierPrefetchAction.PREFETCH_ONLY -> latestPrefetch()
+                ChatEarlierPrefetchAction.LOAD_EARLIER -> latestLoad()
+                ChatEarlierPrefetchAction.NONE -> Unit
+            }
+        }
+    }
+}
+
+/**
+ * Non-consuming pointer observer for [ChatMessageList]:
+ * - Dismisses the keyboard on short taps without consuming child click gestures.
+ * - Detects deliberate downward pull gestures when the list is already at the top edge,
+ *   guaranteeing earlier-history loading even when native scroll-view offset callbacks are
+ *   suppressed or a native `touchDown` is skipped during bounce/deceleration on iOS.
+ */
+@Composable
+internal fun Modifier.chatMessageListPointerObserver(
+    listState: LazyListState,
+    tracker: ChatEarlierPrefetchTracker,
+    loadEarlierThresholdPx: Int,
+    canLoadEarlier: Boolean,
+    onDismissKeyboard: () -> Unit,
+    onTopPullLoadEarlier: () -> Unit,
+): Modifier {
+    val latestTracker by rememberUpdatedState(tracker)
+    val latestThresholdPx by rememberUpdatedState(loadEarlierThresholdPx.coerceAtLeast(0))
+    val latestCanLoadEarlier by rememberUpdatedState(canLoadEarlier)
+    val latestDismissKeyboard by rememberUpdatedState(onDismissKeyboard)
+    val latestTopPullLoad by rememberUpdatedState(onTopPullLoadEarlier)
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val triggerDistancePx = CHAT_TOP_PULL_GESTURE_DP * density
+    return pointerInput(listState, triggerDistancePx) {
+        val gestureTracker = TopPullGestureTracker()
+        awaitPointerEventScope {
+            var activeId: PointerId? = null
+            var downPos = Offset.Zero
+            var sawRealDown = false
+            fun finishGesture() {
+                if (activeId != null) {
+                    activeId = null
+                    sawRealDown = false
+                    gestureTracker.reset()
+                    latestTracker.onTouchEnd()
                 }
-                return@collect
             }
-            val movedUp = firstVisible < previousFirstVisible ||
-                (firstVisible == previousFirstVisible && scrollOffset < previousScrollOffset)
-            if (movedUp && firstVisible <= threshold) {
-                scrolledUpNearTop = true
-                latestPrefetch()
-            } else if (firstVisible > threshold) {
-                scrolledUpNearTop = false
-                lastTriggeredOldestId = null
-            }
-            val alreadyTriggeredThisFrontier = oldestMessageId != null && oldestMessageId == lastTriggeredOldestId
-            val shouldMount = !alreadyTriggeredThisFrontier && shouldTriggerEarlierMount(
-                firstVisibleItemIndex = firstVisible,
-                previousFirstVisibleItemIndex = previousFirstVisible,
-                firstVisibleScrollOffset = scrollOffset,
-                previousFirstVisibleScrollOffset = previousScrollOffset,
-                loadEarlierThresholdPx = config.loadEarlierThresholdPx,
-                userScrolledSinceOpen = userScrolledSinceOpen,
-                hasMoreEarlier = hasMoreEarlier,
-                loadingEarlier = effectiveLoadingEarlier,
-                isLoadingInitial = effectiveLoadingInitial,
-                isRestoringAnchor = isRestoringPrependAnchor,
-                messageCount = messageCount,
-                prefetchThreshold = threshold,
-                immediateThreshold = config.immediateMountIndexThreshold,
-                isScrollInProgress = inProgress,
-                scrolledUpNearTop = scrolledUpNearTop,
-                deferDuringScroll = config.deferPrependDuringScroll,
-            )
-            previousFirstVisible = firstVisible
-            previousScrollOffset = scrollOffset
-            if (shouldMount) {
-                scrolledUpNearTop = false
-                lastTriggeredOldestId = oldestMessageId
-                latestLoad()
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    val tracked = activeId?.let { id -> event.changes.firstOrNull { it.id == id } }
+                    val change = tracked ?: event.changes.firstOrNull { it.pressed } ?: event.changes.firstOrNull()
+                    if (change == null) {
+                        finishGesture()
+                        continue
+                    }
+                    if (change.pressed) {
+                        val atTop = listState.firstVisibleItemIndex == 0 &&
+                            listState.firstVisibleItemScrollOffset <= latestThresholdPx
+                        if (activeId != change.id) {
+                            finishGesture()
+                            activeId = change.id
+                            downPos = change.position
+                            sawRealDown = !change.previousPressed
+                            gestureTracker.reset()
+                            latestTracker.onTouchDown()
+                        }
+                        if (gestureTracker.onPointerSample(
+                                x = change.position.x,
+                                y = change.position.y,
+                                atAbsoluteTop = atTop,
+                                canLoadEarlier = latestCanLoadEarlier,
+                                triggerDistancePx = triggerDistancePx,
+                            ) && latestTracker.tryTriggerFromTopPullGesture()
+                        ) {
+                            latestTopPullLoad()
+                        }
+                    } else if (activeId == change.id) {
+                        if (sawRealDown && change.changedToUpIgnoreConsumed() &&
+                            (change.position - downPos).getDistance() < 24f
+                        ) {
+                            latestDismissKeyboard()
+                        }
+                        finishGesture()
+                    }
+                }
+            } finally {
+                finishGesture()
             }
         }
     }
@@ -212,6 +213,7 @@ internal data class ChatInitialRevealState(
     val initialRevealReady: Boolean,
     val hasScrolledInitialBottom: Boolean,
     val userScrolledSinceOpen: Boolean,
+    val markUserScrolled: () -> Unit = {},
 )
 
 /**
@@ -239,7 +241,7 @@ internal fun rememberChatInitialRevealState(
     val latestMessageCount by rememberUpdatedState(messages.size)
 
     LaunchedEffect(listState, controller, conversationKey) {
-        snapshotFlow { listState.isScrollInProgress }
+        snapshotFlow { listState.isScrollInProgress || listState.contentOffset < 0 }
             .distinctUntilChanged()
             .collect { scrolling ->
                 if (scrolling && !programmaticScrolling) {
@@ -320,5 +322,6 @@ internal fun rememberChatInitialRevealState(
         initialRevealReady = initialRevealReady,
         hasScrolledInitialBottom = hasScrolledInitialBottom,
         userScrolledSinceOpen = userScrolledSinceOpen,
+        markUserScrolled = { userScrolledSinceOpen = true },
     )
 }

@@ -62,7 +62,6 @@ public object AgentRunTimelineGrouper {
         val runMetaById = linkedMapOf<String, AgentCardRecord>()
         val pendingNotableRuns = mutableListOf<AgentCardRecord>()
         var openLegacyBucket: MutableBucket? = null
-        var legacySeq = 0
 
         fun materializeRunBucket(rec: AgentCardRecord, runId: String) {
             if (bucketsByRunId[runId] != null) return
@@ -126,7 +125,7 @@ public object AgentRunTimelineGrouper {
                 bucket.items += rec
             } else {
                 val bucket = openLegacyBucket ?: MutableBucket(
-                    groupId = "legacy.${legacySeq++}.${rec.recordId}",
+                    groupId = "legacy.${rec.recordId}",
                     runId = null,
                     startPosition = rec.position,
                 ).also { created ->
@@ -134,6 +133,9 @@ public object AgentRunTimelineGrouper {
                     entries += TimelineEntry.RunBucket(created)
                 }
                 if (rec.kind == AgentCardKind.RUN) bucket.runRecord = rec else bucket.items += rec
+                // Key legacy buckets on their newest record so prepending older history ahead
+                // of an imported run preserves the LazyColumn item key without flashing.
+                bucket.groupId = "legacy.${bucket.items.lastOrNull()?.recordId ?: bucket.runRecord?.recordId ?: rec.recordId}"
             }
         }
 
@@ -362,7 +364,7 @@ public object AgentRunTimelineGrouper {
         }
 
     private class MutableBucket(
-        val groupId: String,
+        var groupId: String,
         val runId: String?,
         val startPosition: Long,
         var runRecord: AgentCardRecord? = null,
