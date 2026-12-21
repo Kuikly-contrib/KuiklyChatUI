@@ -362,6 +362,18 @@ internal fun ChatMessageList(
             ChatMessageScrollbar(
                 listState = listState,
                 thumbColor = Color(theme.incomingTextColor).copy(alpha = if (theme.isDarkTheme) 0.42f else 0.34f),
+                conversationKey = conversationKey,
+                itemKeyAt = { lazyIndex ->
+                    val msgIndex = lazyIndex - topHeaderCount
+                    when {
+                        lazyIndex < 0 -> null
+                        pullToRefreshActive && lazyIndex == 0 -> CHAT_LIST_PULL_REFRESH_KEY
+                        lazyIndex == topHeaderCount - 1 -> CHAT_LIST_LOAD_EARLIER_KEY
+                        msgIndex in messages.indices -> messages[msgIndex].id
+                        msgIndex == messages.size -> CHAT_LIST_FOOTER_KEY
+                        else -> null
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxHeight()

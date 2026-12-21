@@ -112,57 +112,123 @@ class ChatScrollAndSelectionUpgradeTest {
     }
 
     @Test
-    fun scrollbarKeepsStableHeightAndMonotonicProgressAcrossVariableHeightItems() {
+    fun scrollbarMovesAtUniformPixelVelocityAcrossShortAndTallMessagesAndScalesWithViewHeight() {
         assertNull(
             computeChatScrollbarMetrics(
                 totalItemsCount = 2,
                 viewportHeightPx = 900,
                 visibleItems = listOf(
-                    ChatScrollbarVisibleItem(0, 0, 200),
-                    ChatScrollbarVisibleItem(1, 200, 300),
+                    ChatScrollbarVisibleItem(0, 0, 200, key = "m0"),
+                    ChatScrollbarVisibleItem(1, 200, 300, key = "m1"),
                 ),
                 trackHeightPx = 600f,
                 minThumbHeightPx = 40f,
             ),
         )
-        val first = computeChatScrollbarMetrics(
-            totalItemsCount = 50,
+
+        // Build a mixed-height conversation: short 100px user bubbles and a tall 2400px AI reply.
+        val heights = listOf(100, 100, 100, 2400, 100, 100, 100, 100)
+        val keys = heights.indices.map { "msg-$it" }
+        val totalHeight = heights.sum() // 3100px
+        val viewport = 800
+        val maxScroll = (totalHeight - viewport).toFloat() // 2300px
+        val tracker = ChatScrollbarHeightTracker()
+        // Seed measured heights as if the list has been scrolled through once.
+        tracker.recordVisibleItems(
+            heights.mapIndexed { idx, h -> ChatScrollbarVisibleItem(idx, 0, h, key = keys[idx]) },
+            itemKeyAt = { keys.getOrNull(it) },
+        )
+
+        fun visibleAt(scrollY: Int): List<ChatScrollbarVisibleItem> {
+            val out = mutableListOf<ChatScrollbarVisibleItem>()
+            var top = -scrollY
+            heights.forEachIndexed { idx, h ->
+                val bottom = top + h
+                if (bottom > 0 && top < viewport) {
+                    out += ChatScrollbarVisibleItem(index = idx, offset = top, size = h, key = keys[idx])
+                }
+                top = bottom
+            }
+            return out
+        }
+
+        // Scroll 100px across short items (scrollY 0 -> 100) vs 100px inside the 2400px tall item (scrollY 800 -> 900).
+        val at0 = tracker.compute(heights.size, viewport, visibleAt(0), 600f, 40f, 270f, itemKeyAt = { keys.getOrNull(it) })!!
+        val at100 = tracker.compute(heights.size, viewport, visibleAt(100), 600f, 40f, 270f, itemKeyAt = { keys.getOrNull(it) })!!
+        val at800 = tracker.compute(heights.size, viewport, visibleAt(800), 600f, 40f, 270f, itemKeyAt = { keys.getOrNull(it) })!!
+        val at900 = tracker.compute(heights.size, viewport, visibleAt(900), 600f, 40f, 270f, itemKeyAt = { keys.getOrNull(it) })!!
+        val atBottom = tracker.compute(heights.size, viewport, visibleAt(totalHeight - viewport), 600f, 40f, 270f, itemKeyAt = { keys.getOrNull(it) })!!
+
+        assertEquals(0f, at0.progress, 0.0001f)
+        assertEquals(1f, atBottom.progress, 0.0001f)
+        val deltaShort = at100.progress - at0.progress
+        val deltaTall = at900.progress - at800.progress
+        val expectedStep = 100f / maxScroll
+        assertEquals(expectedStep, deltaShort, 0.001f)
+        assertEquals(expectedStep, deltaTall, 0.001f)
+        assertEquals(deltaShort, deltaTall, 0.001f)
+
+        // Thumb height reflects real total view height (shorter total view height -> taller thumb for the same item count).
+        val shortListTracker = ChatScrollbarHeightTracker()
+        val shortHeights = List(8) { 200 } // 1600px total -> viewport/total = 0.5 -> clamped to maxThumb 270
+        shortListTracker.recordVisibleItems(
+            shortHeights.mapIndexed { idx, h -> ChatScrollbarVisibleItem(idx, 0, h, key = "s-$idx") },
+            itemKeyAt = { "s-$it" },
+        )
+        val shortThumb = shortListTracker.compute(
+            totalItemsCount = 8,
             viewportHeightPx = 800,
             visibleItems = listOf(
-                ChatScrollbarVisibleItem(8, -10, 90),
-                ChatScrollbarVisibleItem(9, 80, 90),
+                ChatScrollbarVisibleItem(0, 0, 200, key = "s-0"),
+                ChatScrollbarVisibleItem(1, 200, 200, key = "s-1"),
+                ChatScrollbarVisibleItem(2, 400, 200, key = "s-2"),
+                ChatScrollbarVisibleItem(3, 600, 200, key = "s-3"),
             ),
             trackHeightPx = 600f,
             minThumbHeightPx = 40f,
-            maxThumbHeightPx = 96f,
-        )
-        val tall = computeChatScrollbarMetrics(
-            totalItemsCount = 50,
+            maxThumbHeightPx = 270f,
+            itemKeyAt = { "s-$it" },
+        )!!
+        assertTrue(shortThumb.thumbHeightPx > at0.thumbHeightPx)
+
+        // Scrolling UP into a previously unmeasured 2400px item stays strictly monotonic with zero backward jump.
+        val discoveryTracker = ChatScrollbarHeightTracker(defaultItemHeightPx = 150f)
+        val startBottom = discoveryTracker.compute(
+            totalItemsCount = 20,
             viewportHeightPx = 800,
             visibleItems = listOf(
-                ChatScrollbarVisibleItem(10, -200, 1800),
+                ChatScrollbarVisibleItem(18, 0, 600, key = "d-18"),
+                ChatScrollbarVisibleItem(19, 600, 200, key = "d-19"),
             ),
             trackHeightPx = 600f,
             minThumbHeightPx = 40f,
-            maxThumbHeightPx = 96f,
-        )
-        val deeper = computeChatScrollbarMetrics(
-            totalItemsCount = 50,
+            itemKeyAt = { "d-$it" },
+        )!!
+        assertEquals(1f, startBottom.progress, 0.0001f)
+        val discoverTallUp = discoveryTracker.compute(
+            totalItemsCount = 20,
             viewportHeightPx = 800,
             visibleItems = listOf(
-                ChatScrollbarVisibleItem(10, -700, 1800),
+                ChatScrollbarVisibleItem(17, -2200, 2400, key = "d-17"),
+                ChatScrollbarVisibleItem(18, 200, 600, key = "d-18"),
             ),
             trackHeightPx = 600f,
             minThumbHeightPx = 40f,
-            maxThumbHeightPx = 96f,
-        )
-        assertNotNull(first)
-        assertNotNull(tall)
-        assertNotNull(deeper)
-        assertEquals(first.thumbHeightPx, tall.thumbHeightPx)
-        assertEquals(tall.thumbHeightPx, deeper.thumbHeightPx)
-        assertTrue(tall.progress > first.progress)
-        assertTrue(deeper.progress > tall.progress)
+            itemKeyAt = { "d-$it" },
+        )!!
+        assertTrue(discoverTallUp.progress < startBottom.progress)
+        val continueUpInsideTall = discoveryTracker.compute(
+            totalItemsCount = 20,
+            viewportHeightPx = 800,
+            visibleItems = listOf(
+                ChatScrollbarVisibleItem(17, -1800, 2400, key = "d-17"),
+                ChatScrollbarVisibleItem(18, 600, 600, key = "d-18"),
+            ),
+            trackHeightPx = 600f,
+            minThumbHeightPx = 40f,
+            itemKeyAt = { "d-$it" },
+        )!!
+        assertTrue(continueUpInsideTall.progress < discoverTallUp.progress)
     }
 
     @Test

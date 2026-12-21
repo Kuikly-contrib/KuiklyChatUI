@@ -6,7 +6,7 @@ owner: @kuikly-chat-team
 
 # 系统架构概览
 
-KuiklyChat 1.3.1 由可按需依赖的 KMP 模块和 Android 原生缓存模块组成。
+KuiklyChat 1.3.2 由可按需依赖的 KMP 模块和 Android 原生缓存模块组成。
 
 ## 发布模块
 
