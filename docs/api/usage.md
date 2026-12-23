@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-17
+last_updated: 2026-12-23
 status: active
 owner: @kuikly-chat-team
 ---
@@ -10,7 +10,7 @@ owner: @kuikly-chat-team
 
 ## 1. 添加依赖
 
-标准平台使用 `1.3.5-2.1.21`，鸿蒙使用 `1.3.5-2.0.21-KBA-010`。先按[宿主接入指南](host-integration.md#标准平台)配置 Maven 仓库和共享模块的 `commonMain` 依赖。
+标准平台使用 `1.3.6-2.1.21`，鸿蒙使用 `1.3.6-2.0.21-KBA-010`。先按[宿主接入指南](host-integration.md#标准平台)配置 Maven 仓库和共享模块的 `commonMain` 依赖。
 
 仅当同一个 Android 宿主同时使用 Compose 和已冻结的 Kuikly DSL 时，才在 Android 应用模块的 `build.gradle.kts` 排除重复的 Markdown 解析器。两套 UI 所需的 Markdown 构件由 ChatUI 传递，不需要额外添加。
 

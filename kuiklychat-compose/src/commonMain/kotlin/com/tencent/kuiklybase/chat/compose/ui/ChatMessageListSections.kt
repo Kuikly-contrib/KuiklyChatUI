@@ -1,17 +1,21 @@
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import com.tencent.kuikly.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.setValue
+import com.tencent.kuikly.compose.animation.core.Animatable
+import com.tencent.kuikly.compose.animation.core.FastOutSlowInEasing
 import com.tencent.kuikly.compose.animation.core.tween
+import com.tencent.kuikly.compose.extension.contentOffset
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.clickable
 import com.tencent.kuikly.compose.foundation.layout.Arrangement
 import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Row
-import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.height
 import com.tencent.kuikly.compose.foundation.layout.offset
@@ -19,23 +23,19 @@ import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.foundation.shape.CircleShape
-import com.tencent.kuikly.compose.extension.contentOffset
-import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
-import com.tencent.kuikly.compose.ui.draw.alpha
 import com.tencent.kuikly.compose.ui.graphics.Brush
 import com.tencent.kuikly.compose.ui.graphics.Color
-import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
+import com.tencent.kuikly.compose.ui.graphics.graphicsLayer
 import com.tencent.kuikly.compose.ui.layout.onSizeChanged
 import com.tencent.kuikly.compose.ui.platform.LocalDensity
+import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.ui.unit.Dp
 import com.tencent.kuikly.compose.ui.unit.IntOffset
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import kotlin.math.roundToInt
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatIntent
@@ -68,10 +68,13 @@ internal fun PullLoadEarlierHeader(
     }
 }
 
+private const val SCROLL_TO_BOTTOM_RISE_DP = 24f
+
 @Composable
 internal fun ScrollToBottomOverlay(
     scrollState: ChatListScrollState,
     controller: ChatController,
+    conversationKey: String,
     hasMessages: Boolean,
     unreadCount: Int,
     theme: ChatTheme,
@@ -81,14 +84,34 @@ internal fun ScrollToBottomOverlay(
     val showScrollToBottom by remember(scrollState) {
         derivedStateOf { !scrollState.isNearBottom(thresholdPx = 48) }
     }
-    if (!showScrollToBottom || !hasMessages) return
+    val visible = showScrollToBottom && hasMessages
+    val progress = remember(scrollState, conversationKey) { Animatable(0f) }
+    LaunchedEffect(scrollState, conversationKey, visible) {
+        progress.animateTo(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = tween(
+                durationMillis = if (visible) 220 else 160,
+                easing = FastOutSlowInEasing,
+            ),
+        )
+    }
+    val currentProgress = progress.value
+    if (!visible && currentProgress <= 0.01f) return
     val onScrollDown = remember(scrollState, controller) {
         {
             scrollState.scrollToBottom(force = true)
             controller.dispatch(ChatIntent.ClearUnread)
         }
     }
-    Box(modifier = modifier) {
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val travelPx = SCROLL_TO_BOTTOM_RISE_DP * density
+    Box(
+        modifier = modifier.graphicsLayer {
+            val eased = currentProgress.coerceIn(0f, 1f)
+            translationY = (1f - eased) * travelPx
+            alpha = eased
+        },
+    ) {
         slots.scrollToBottomContent?.invoke(unreadCount, onScrollDown)
             ?: ScrollToBottomButton(unreadCount = unreadCount, theme = theme, onClick = onScrollDown)
     }
@@ -321,38 +344,6 @@ internal fun ChatFailedTrailingActions(
                 color = Color(theme.accentColor),
                 fontSize = theme.smallFontSize.sp,
             )
-        }
-    }
-}
-
-@Composable
-internal fun ChatInitialRevealSkeletonOverlay(
-    initialRevealReady: Boolean,
-    safeTopInsetDp: Float,
-    theme: ChatTheme,
-    strings: ChatStrings,
-    slots: ChatSlots,
-) {
-    val skeletonAlpha by animateFloatAsState(
-        targetValue = if (initialRevealReady) 0f else 1f,
-        animationSpec = tween(durationMillis = 160),
-        label = "chat-initial-reveal",
-    )
-    if (!initialRevealReady || skeletonAlpha > 0.01f) {
-        val blockInput = if (!initialRevealReady) {
-            Modifier.pointerInput(Unit) {
-                awaitPointerEventScope { while (true) { awaitPointerEvent() } }
-            }
-        } else Modifier
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(skeletonAlpha)
-                .background(Color(theme.backgroundColor))
-                .padding(top = safeTopInsetDp.dp)
-                .then(blockInput),
-        ) {
-            slots.initialLoadingContent?.invoke() ?: ChatConversationSkeleton(theme, strings)
         }
     }
 }

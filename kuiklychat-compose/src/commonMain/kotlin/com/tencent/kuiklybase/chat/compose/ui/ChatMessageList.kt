@@ -144,9 +144,24 @@ internal fun ChatMessageList(
     val hasScrolledInitialBottom = revealState.hasScrolledInitialBottom
     val animatedNewIds = rememberNewTailEntranceIds(controller, conversationKey, messages, initialRevealReady)
     var wasNearBottom by remember(controller, conversationKey) { mutableStateOf(true) }
+    var lastRevealedTailSignature by remember(controller, conversationKey) { mutableStateOf<Any?>(null) }
+    var observedInitialReveal by remember(controller, conversationKey) { mutableStateOf(false) }
 
     LaunchedEffect(tailSignature, initialRevealReady) {
-        if (initialRevealReady && messages.isNotEmpty()) {
+        if (!initialRevealReady) {
+            observedInitialReveal = false
+            return@LaunchedEffect
+        }
+        if (!observedInitialReveal) {
+            // Skip redundant scroll on the exact frame initialRevealReady flips true;
+            // rememberChatInitialRevealState has already settled the list at the bottom.
+            observedInitialReveal = true
+            lastRevealedTailSignature = tailSignature
+            return@LaunchedEffect
+        }
+        if (tailSignature == lastRevealedTailSignature) return@LaunchedEffect
+        lastRevealedTailSignature = tailSignature
+        if (messages.isNotEmpty()) {
             val isOutgoingTail = lastMessage != null &&
                 (lastMessage.outgoing || lastMessage.author.id == controller.currentUser.id)
             if (isOutgoingTail || !revealState.userScrolledSinceOpen) {
@@ -322,6 +337,7 @@ internal fun ChatMessageList(
             ScrollToBottomOverlay(
                 scrollState = scrollState,
                 controller = controller,
+                conversationKey = conversationKey,
                 hasMessages = messages.isNotEmpty(),
                 unreadCount = state.unreadCount,
                 theme = theme,
@@ -354,7 +370,16 @@ internal fun ChatMessageList(
             )
         }
 
-        ChatInitialRevealSkeletonOverlay(initialRevealReady = initialRevealReady, safeTopInsetDp = safeTopInsetDp, theme = theme, strings = strings, slots = slots)
+        ChatInitialRevealSkeletonOverlay(
+            controller = controller,
+            conversationKey = conversationKey,
+            initialRevealReady = initialRevealReady,
+            effectiveLoadingInitial = effectiveLoadingInitial,
+            safeTopInsetDp = safeTopInsetDp,
+            theme = theme,
+            strings = strings,
+            slots = slots,
+        )
     }
     }
     }

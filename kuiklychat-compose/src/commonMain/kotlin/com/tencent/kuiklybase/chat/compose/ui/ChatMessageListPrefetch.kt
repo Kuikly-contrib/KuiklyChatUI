@@ -5,12 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.extension.contentOffset
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.ui.Modifier
@@ -22,7 +19,6 @@ import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuiklybase.chat.compose.core.ChatClock
 import com.tencent.kuiklybase.chat.compose.core.ChatController
-import com.tencent.kuiklybase.chat.compose.core.ChatMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -215,144 +211,4 @@ internal fun Modifier.chatMessageListPointerObserver(
             }
         }
     }
-}
-
-internal fun isInitialRevealLayoutReady(
-    totalItemsCount: Int,
-    expectedTotalItems: Int,
-    viewportEndOffset: Int,
-    visibleItemsNotEmpty: Boolean,
-): Boolean = totalItemsCount >= expectedTotalItems.coerceAtLeast(1) &&
-    viewportEndOffset > 0 &&
-    visibleItemsNotEmpty
-
-internal data class ChatInitialRevealState(
-    val initialRevealReady: Boolean,
-    val hasScrolledInitialBottom: Boolean,
-    val userScrolledSinceOpen: Boolean,
-    val markUserScrolled: () -> Unit = {},
-)
-
-/**
- * Single authoritative initial scroll & reveal controller for [ChatMessageList].
- * Waits until all expected lazy items are measured (avoiding stale footer-only layouts),
- * isolates programmatic scrolls from user-scroll detection, and cancels auto-scrolling
- * immediately once the user drags or scrolls the revealed list.
- */
-@Composable
-internal fun rememberChatInitialRevealState(
-    controller: ChatController,
-    conversationKey: String,
-    listState: LazyListState,
-    scrollState: ChatListScrollState,
-    messages: List<ChatMessage>,
-    expectedTotalItems: Int,
-    effectiveLoadingInitial: Boolean,
-    initialScrollPosition: ChatInitialScrollPosition,
-): ChatInitialRevealState {
-    val hasInitialContent = messages.isNotEmpty()
-    val stayAtTop = initialScrollPosition == ChatInitialScrollPosition.TOP
-    var initialRevealReady by remember(controller, conversationKey) {
-        mutableStateOf(stayAtTop || (!effectiveLoadingInitial && !hasInitialContent && conversationKey.isBlank()))
-    }
-    var hasScrolledInitialBottom by remember(controller, conversationKey) { mutableStateOf(stayAtTop) }
-    var userScrolledSinceOpen by remember(controller, conversationKey) { mutableStateOf(false) }
-    val latestMessageCount by rememberUpdatedState(messages.size)
-    val latestInitialRevealReady by rememberUpdatedState(initialRevealReady)
-
-    LaunchedEffect(listState, controller, conversationKey) {
-        snapshotFlow {
-            !scrollState.isProgrammaticScrolling &&
-                (listState.isScrollInProgress || listState.contentOffset < 0)
-        }.distinctUntilChanged().collect { userScrolling ->
-            if (userScrolling && latestInitialRevealReady) {
-                userScrolledSinceOpen = true
-            }
-        }
-    }
-
-    LaunchedEffect(effectiveLoadingInitial) {
-        if (effectiveLoadingInitial && !stayAtTop) {
-            initialRevealReady = false
-            hasScrolledInitialBottom = false
-            userScrolledSinceOpen = false
-        }
-    }
-
-    val lastMessageId = messages.lastOrNull()?.id
-    LaunchedEffect(
-        listState, controller, conversationKey, effectiveLoadingInitial,
-        messages.size, lastMessageId, expectedTotalItems, stayAtTop,
-    ) {
-        if (stayAtTop || effectiveLoadingInitial) return@LaunchedEffect
-        if (messages.isEmpty()) {
-            if (!initialRevealReady) {
-                if (conversationKey.isNotBlank()) delay(140)
-                withFrameNanos { }
-                if (!effectiveLoadingInitial && latestMessageCount == 0) initialRevealReady = true
-            }
-            return@LaunchedEffect
-        }
-        if ((initialRevealReady && hasScrolledInitialBottom) || userScrolledSinceOpen) {
-            initialRevealReady = true
-            return@LaunchedEffect
-        }
-        var readyAttempts = 0
-        var layoutReady = false
-        while (readyAttempts < 24) {
-            val info = listState.layoutInfo
-            layoutReady = isInitialRevealLayoutReady(
-                totalItemsCount = info.totalItemsCount,
-                expectedTotalItems = expectedTotalItems,
-                viewportEndOffset = info.viewportEndOffset,
-                visibleItemsNotEmpty = info.visibleItemsInfo.isNotEmpty(),
-            )
-            if (layoutReady) break
-            readyAttempts++
-            withFrameNanos { }
-        }
-        if (!layoutReady) return@LaunchedEffect
-        if (userScrolledSinceOpen) {
-            initialRevealReady = true
-            return@LaunchedEffect
-        }
-        scrollState.runProgrammaticScroll {
-            scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-            withFrameNanos { }
-            if (!userScrolledSinceOpen && !effectiveLoadingInitial && !scrollState.isNearBottom(thresholdPx = 16)) {
-                scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-            }
-            if (!userScrolledSinceOpen && !effectiveLoadingInitial && !scrollState.isNearBottom(thresholdPx = 16)) {
-                delay(48)
-                if (!userScrolledSinceOpen && !effectiveLoadingInitial) {
-                    scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-                }
-            }
-        }
-        if (!effectiveLoadingInitial && listState.layoutInfo.totalItemsCount >= expectedTotalItems) {
-            hasScrolledInitialBottom = true
-            initialRevealReady = true
-        }
-    }
-
-    LaunchedEffect(listState, controller, conversationKey, effectiveLoadingInitial, stayAtTop) {
-        if (stayAtTop || initialRevealReady || effectiveLoadingInitial) return@LaunchedEffect
-        delay(1200)
-        if (!initialRevealReady && !effectiveLoadingInitial) {
-            if (latestMessageCount > 0 && !userScrolledSinceOpen) {
-                scrollState.runProgrammaticScroll {
-                    scrollLazyListToTrueBottom(listState, thresholdPx = 16)
-                }
-                hasScrolledInitialBottom = true
-            }
-            initialRevealReady = true
-        }
-    }
-
-    return ChatInitialRevealState(
-        initialRevealReady = initialRevealReady,
-        hasScrolledInitialBottom = hasScrolledInitialBottom,
-        userScrolledSinceOpen = userScrolledSinceOpen,
-        markUserScrolled = { if (latestInitialRevealReady) userScrolledSinceOpen = true },
-    )
 }

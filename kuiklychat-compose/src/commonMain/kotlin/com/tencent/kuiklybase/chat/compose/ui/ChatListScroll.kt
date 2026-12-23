@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import com.tencent.kuikly.compose.foundation.MutatePriority
+import com.tencent.kuikly.compose.foundation.gestures.stopScroll
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -95,7 +97,13 @@ internal fun nextChatEndScroll(
 internal suspend fun scrollLazyListToTrueBottom(
     listState: LazyListState,
     thresholdPx: Int = 4,
+    cancelInertia: Boolean = false,
 ) {
+    if (cancelInertia) {
+        // Abort any native UIScrollView / RecyclerView fling deceleration before snapping to bottom.
+        listState.stopScroll(MutatePriority.PreventUserInput)
+        withFrameNanos { }
+    }
     repeat(8) {
         val info = listState.layoutInfo
         val total = info.totalItemsCount
@@ -112,11 +120,19 @@ internal suspend fun scrollLazyListToTrueBottom(
             thresholdPx = thresholdPx,
         )
         when (action) {
-            null -> return
+            null -> {
+                if (cancelInertia) {
+                    listState.stopScroll(MutatePriority.PreventUserInput)
+                }
+                return
+            }
             is ChatEndScrollAction.JumpTo -> listState.scrollToItem(action.index)
             is ChatEndScrollAction.Adjust -> listState.scrollToItem(action.index, action.scrollOffset)
         }
         withFrameNanos { }
+    }
+    if (cancelInertia) {
+        listState.stopScroll(MutatePriority.PreventUserInput)
     }
 }
 
@@ -161,7 +177,7 @@ public class ChatListScrollState(
         throttledScrollJob = null
         activeScrollJob?.cancel()
         activeScrollJob = scope.launch {
-            runProgrammaticScroll { scrollLazyListToTrueBottom(listState) }
+            runProgrammaticScroll { scrollLazyListToTrueBottom(listState, cancelInertia = true) }
         }
     }
 

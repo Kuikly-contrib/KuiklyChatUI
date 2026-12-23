@@ -48,4 +48,74 @@ class ChatListScrollTest {
         assertNull(lazyIndexOfMessageKey(listOf("a", "b"), "missing"))
         assertEquals("b", firstVisibleMessageKey(listOf(CHAT_LIST_LOAD_EARLIER_KEY, "b"), listOf("a", "b")))
     }
+
+    @Test
+    fun bottomLayoutSettledRequiresConsecutiveTrueBottomSnapshots() {
+        val atTrueBottom = ChatBottomSettleSnapshot(
+            totalItemsCount = 12,
+            lastVisibleIndex = 11,
+            lastVisibleBottomPx = 780,
+            viewportEndOffset = 780,
+        )
+        assertFalse(isChatBottomLayoutSettled(previous = null, current = atTrueBottom, expectedTotalItems = 12))
+        assertTrue(isChatBottomLayoutSettled(previous = atTrueBottom, current = atTrueBottom, expectedTotalItems = 12))
+
+        val growingTail = atTrueBottom.copy(lastVisibleBottomPx = 790)
+        assertFalse(isChatBottomLayoutSettled(previous = atTrueBottom, current = growingTail, expectedTotalItems = 12))
+
+        val footerNotYetVisible = atTrueBottom.copy(lastVisibleIndex = 10)
+        assertFalse(
+            isChatBottomLayoutSettled(
+                previous = footerNotYetVisible,
+                current = footerNotYetVisible,
+                expectedTotalItems = 12,
+            )
+        )
+
+        val overflowingBottom = atTrueBottom.copy(lastVisibleBottomPx = 840)
+        assertFalse(
+            isChatBottomLayoutSettled(
+                previous = overflowingBottom,
+                current = overflowingBottom,
+                expectedTotalItems = 12,
+                thresholdPx = 16,
+            )
+        )
+
+        assertFalse(
+            isChatBottomLayoutSettled(
+                previous = atTrueBottom,
+                current = atTrueBottom,
+                expectedTotalItems = 15,
+            )
+        )
+    }
+
+    @Test
+    fun initialCoverVisualSelectsSolidVeilForCachedAndSkeletonForInitialLoad() {
+        assertEquals(
+            ChatInitialCoverVisual.SKELETON,
+            resolveChatInitialCoverVisual(initialRevealReady = false, showSkeleton = true, fadeAlpha = 1f),
+        )
+        assertEquals(
+            ChatInitialCoverVisual.SOLID_VEIL,
+            resolveChatInitialCoverVisual(initialRevealReady = false, showSkeleton = false, fadeAlpha = 1f),
+        )
+        assertEquals(
+            ChatInitialCoverVisual.SOLID_VEIL,
+            resolveChatInitialCoverVisual(initialRevealReady = true, showSkeleton = false, fadeAlpha = 0.5f),
+        )
+        assertEquals(
+            ChatInitialCoverVisual.SKELETON,
+            resolveChatInitialCoverVisual(initialRevealReady = true, showSkeleton = true, fadeAlpha = 0.5f),
+        )
+        assertEquals(
+            ChatInitialCoverVisual.HIDDEN,
+            resolveChatInitialCoverVisual(initialRevealReady = true, showSkeleton = false, fadeAlpha = 0.0f),
+        )
+        assertEquals(
+            ChatInitialCoverVisual.HIDDEN,
+            resolveChatInitialCoverVisual(initialRevealReady = true, showSkeleton = true, fadeAlpha = 0.01f),
+        )
+    }
 }
