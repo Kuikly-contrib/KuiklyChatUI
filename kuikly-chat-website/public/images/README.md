@@ -4,9 +4,9 @@
 
 ## 跨端聊天
 
-- `android-chat.webp`：Android 模拟器聊天页。
-- `ios-chat.webp`：iOS 模拟器聊天页。
-- `harmony-chat.webp`：HarmonyOS 模拟器聊天页。
+- `android-chat.webp`：Android 聊天页。
+- `ios-chat.webp`：iOS 聊天页。
+- `harmony-chat.webp`：HarmonyOS 聊天页。
 
 ## 长按消息菜单
 
