@@ -205,4 +205,23 @@ class AgentComponentsTest {
         assertEquals(AgentRunTimelineGrouper.INITIAL_VISIBLE_PROCESS_ITEMS, visibleRows.size)
         assertEquals("r-conclusion", visibleRows.first().record.recordId)
     }
+
+    @Test
+    fun cleanAgentToolSummaryHandlesCompletePartialAndLargeEscapedJsonLinearly() {
+        assertEquals(
+            "git status",
+            cleanAgentToolSummary(null, """{"command":"/bin/zsh -lc \"git status\""}"""),
+        )
+        assertEquals(
+            """echo "hello" && ls""",
+            cleanAgentToolSummary(null, """{"command":"echo \"hello\" && ls"""),
+        )
+        // Pathological unclosed JSON with tens of thousands of escaped quotes/backslashes
+        // that previously triggered catastrophic backtracking in Kotlin/Native Regex.find.
+        val repeatedEscapes = """\"\\""".repeat(15_000)
+        val pathological = """{"command":"git diff --stat $repeatedEscapes"""
+        val summary = cleanAgentToolSummary(null, pathological)
+        assertTrue(summary.startsWith("git diff --stat"))
+        assertTrue(summary.length <= 256)
+    }
 }
