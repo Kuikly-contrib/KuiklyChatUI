@@ -276,34 +276,42 @@ public class ChatController(
     /** Applies an external protocol/session message without exposing protocol types to UI. */
     public fun upsertExternalMessage(message: ChatMessage) {
         if (closed) return
-        if (message.status == MessageStatus.STREAMING) {
-            externalStreamingMessageIds.add(message.id)
-        } else {
-            externalStreamingMessageIds.remove(message.id)
+        if (message.status == MessageStatus.STREAMING) externalStreamingMessageIds.add(message.id)
+        else externalStreamingMessageIds.remove(message.id)
+        val nextIsSending = internalRequestActive || externalStreamingMessageIds.isNotEmpty()
+        val nextError = if (message.status == MessageStatus.FAILED) state.error ?: ChatError("Message failed") else state.error
+        val index = state.messages.indexOfLast { it.id == message.id }
+        val nextMessages = when {
+            index < 0 -> state.messages + message
+            state.messages[index] == message -> state.messages
+            else -> state.messages.toMutableList().apply { this[index] = message }
         }
-        updateMessage(message)
-        _state.value = state.copy(
-            isSending = internalRequestActive || externalStreamingMessageIds.isNotEmpty(),
-            error = if (message.status == MessageStatus.FAILED) {
-                state.error ?: ChatError("Message failed")
-            } else {
-                state.error
-            }
-        )
+        val nextLastId = nextMessages.lastOrNull()?.id
+        if (nextMessages === state.messages && nextLastId == state.lastMessageId &&
+            nextIsSending == state.isSending && nextError == state.error
+        ) return
+        _state.value = state.copy(messages = nextMessages, lastMessageId = nextLastId, isSending = nextIsSending, error = nextError)
     }
 
     /** Replaces the visible snapshot after an external session emits a messages snapshot. */
     public fun replaceExternalMessages(messages: List<ChatMessage>, hasMoreEarlier: Boolean? = null) {
         if (closed) return
-        clearPrefetchedHistory()
+        val nextHasMore = hasMoreEarlier ?: state.hasMoreEarlier
+        val nextLastId = messages.lastOrNull()?.id
         externalStreamingMessageIds.clear()
-        messages.filter { it.status == MessageStatus.STREAMING }
-            .mapTo(externalStreamingMessageIds) { it.id }
+        for (message in messages) {
+            if (message.status == MessageStatus.STREAMING) externalStreamingMessageIds.add(message.id)
+        }
+        val nextIsSending = internalRequestActive || externalStreamingMessageIds.isNotEmpty()
+        if (messages == state.messages && nextHasMore == state.hasMoreEarlier &&
+            nextLastId == state.lastMessageId && nextIsSending == state.isSending
+        ) return
+        clearPrefetchedHistory()
         _state.value = state.copy(
             messages = messages,
-            hasMoreEarlier = hasMoreEarlier ?: state.hasMoreEarlier,
-            lastMessageId = messages.lastOrNull()?.id,
-            isSending = internalRequestActive || externalStreamingMessageIds.isNotEmpty()
+            hasMoreEarlier = nextHasMore,
+            lastMessageId = nextLastId,
+            isSending = nextIsSending,
         )
     }
 
@@ -353,6 +361,7 @@ public class ChatController(
             _state.value = state.copy(messages = messages, lastMessageId = messages.lastOrNull()?.id)
             return
         }
+        if (state.messages[index] == message && state.lastMessageId == state.messages.lastOrNull()?.id) return
         val messages = state.messages.toMutableList()
         messages[index] = message
         _state.value = state.copy(messages = messages, lastMessageId = messages.lastOrNull()?.id)

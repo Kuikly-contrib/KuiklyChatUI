@@ -1,36 +1,5 @@
 package com.tencent.kuiklybase.chat.compose.agent
 
-import androidx.compose.runtime.State
-import com.tencent.kuikly.compose.ui.Modifier
-import com.tencent.kuikly.compose.ui.graphics.graphicsLayer
-import com.tencent.kuikly.compose.ui.unit.dp
-
-private const val FORMATTER_CASCADE_STAGGER_SPAN = 0.34f
-private const val FORMATTER_CASCADE_SLIDE_DP = 10f
-private const val FORMATTER_MAX_STAGGER_ITEMS = 9
-
-internal fun Modifier.processCurtainItem(
-    progressState: State<Float>,
-    rowIndex: Int,
-    totalRows: Int,
-): Modifier = this.graphicsLayer {
-    val p = progressState.value.coerceIn(0f, 1f)
-    if (p >= 0.999f || totalRows <= 0) {
-        alpha = 1f; translationY = 0f
-    } else if (p <= 0.001f) {
-        alpha = 0f; translationY = -FORMATTER_CASCADE_SLIDE_DP.dp.toPx()
-    } else {
-        val cappedTotal = totalRows.coerceAtMost(FORMATTER_MAX_STAGGER_ITEMS)
-        val cappedIndex = rowIndex.coerceAtMost(cappedTotal - 1)
-        val step = if (cappedTotal > 1) FORMATTER_CASCADE_STAGGER_SPAN / (cappedTotal - 1).toFloat() else 0f
-        val window = 1f - FORMATTER_CASCADE_STAGGER_SPAN
-        val local = ((p - cappedIndex * step) / window).coerceIn(0f, 1f)
-        val eased = local * local * (3f - 2f * local)
-        alpha = eased
-        translationY = -(1f - eased) * FORMATTER_CASCADE_SLIDE_DP.dp.toPx()
-    }
-}
-
 internal fun isEffectivelyCompleted(group: AgentDisplayGroup): Boolean =
     (group.state == AgentDisplayRunState.ENDED && group.outcome == AgentRunOutcome.COMPLETED) ||
         (group.autoCollapsed && group.finalAnswerRecordId != null && group.warning == null)

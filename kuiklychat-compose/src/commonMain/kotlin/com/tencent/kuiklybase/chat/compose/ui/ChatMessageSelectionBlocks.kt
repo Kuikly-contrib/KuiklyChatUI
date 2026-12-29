@@ -100,10 +100,27 @@ private fun splitPlainSelectionBlocks(source: String): List<ChatTextSelectionBlo
     val normalized = source.replace("\r\n", "\n").replace('\r', '\n').trim()
     if (normalized.isEmpty()) return emptyList()
     val blocks = mutableListOf<ChatTextSelectionBlock>()
-    normalized.split(BLANK_LINE_REGEX).forEach { paragraph ->
-        val trimmed = paragraph.trim()
+    val paragraph = StringBuilder()
+    fun flushParagraph() {
+        val trimmed = paragraph.toString().trim()
+        paragraph.clear()
         if (trimmed.isNotEmpty()) appendWrappedParagraph(blocks, trimmed)
     }
+    var lineStart = 0
+    while (lineStart <= normalized.length) {
+        val nextNewline = normalized.indexOf('\n', lineStart)
+        val lineEnd = if (nextNewline < 0) normalized.length else nextNewline
+        val line = normalized.substring(lineStart, lineEnd)
+        if (line.isBlank()) {
+            flushParagraph()
+        } else {
+            if (paragraph.isNotEmpty()) paragraph.append('\n')
+            paragraph.append(line)
+        }
+        if (nextNewline < 0) break
+        lineStart = nextNewline + 1
+    }
+    flushParagraph()
     return blocks
 }
 
@@ -227,22 +244,137 @@ private fun isClosingFenceLine(line: String, marker: Char): Boolean {
 private fun stripMarkdownLinePrefix(line: String): String? {
     val trimmed = line.trim()
     if (trimmed.isEmpty()) return null
-    if (HORIZONTAL_RULE_REGEX.matches(trimmed)) return null
-    val withoutHeading = trimmed.replace(HEADING_PREFIX_REGEX, "")
-    val withoutQuote = withoutHeading.replace(QUOTE_PREFIX_REGEX, "")
-    return withoutQuote
-        .replace(INLINE_LINK_REGEX, "$1")
-        .replace(INLINE_STYLE_REGEX, "$1")
+    if (isMarkdownHorizontalRule(trimmed)) return null
+    val withoutHeading = stripMarkdownHeadingPrefix(trimmed)
+    val withoutQuote = stripMarkdownQuotePrefix(withoutHeading)
+    val withoutLinks = stripMarkdownInlineLinks(withoutQuote)
+    return stripMarkdownInlineStyles(withoutLinks)
         .trim()
         .takeIf { it.isNotEmpty() }
+}
+
+private fun isMarkdownHorizontalRule(trimmed: String): Boolean {
+    var markerCount = 0
+    for (ch in trimmed) {
+        when {
+            ch == '-' || ch == '*' || ch == '_' -> markerCount += 1
+            ch.isWhitespace() -> Unit
+            else -> return false
+        }
+    }
+    return markerCount >= 3
+}
+
+private fun stripMarkdownHeadingPrefix(text: String): String {
+    var i = 0
+    while (i < text.length && i < 6 && text[i] == '#') i += 1
+    if (i == 0 || i >= text.length || !text[i].isWhitespace()) return text
+    while (i < text.length && text[i].isWhitespace()) i += 1
+    return text.substring(i)
+}
+
+private fun stripMarkdownQuotePrefix(text: String): String {
+    var i = 0
+    while (i < text.length && text[i] == '>') {
+        i += 1
+        while (i < text.length && text[i].isWhitespace()) i += 1
+    }
+    return if (i == 0) text else text.substring(i)
+}
+
+private fun stripMarkdownInlineLinks(text: String): String {
+    if (!text.contains("](")) return text
+    val out = StringBuilder(text.length)
+    var i = 0
+    var nextCloseBracket = -1
+    while (i < text.length) {
+        val open = text.indexOf('[', i)
+        if (open < 0) {
+            out.append(text, i, text.length)
+            break
+        }
+        if (nextCloseBracket <= open) {
+            nextCloseBracket = text.indexOf(']', open + 1)
+        }
+        if (nextCloseBracket < 0) {
+            out.append(text, i, text.length)
+            break
+        }
+        if (nextCloseBracket + 1 < text.length && text[nextCloseBracket + 1] == '(') {
+            val closeParen = text.indexOf(')', nextCloseBracket + 2)
+            if (closeParen < 0) {
+                out.append(text, i, text.length)
+                break
+            }
+            if (nextCloseBracket > open + 1 && closeParen > nextCloseBracket + 2) {
+                out.append(text, i, open)
+                out.append(text, open + 1, nextCloseBracket)
+            } else {
+                out.append(text, i, closeParen + 1)
+            }
+            i = closeParen + 1
+        } else {
+            out.append(text, i, nextCloseBracket + 1)
+            i = nextCloseBracket + 1
+        }
+    }
+    return out.toString()
+}
+
+private fun stripMarkdownInlineStyles(text: String): String {
+    if (!text.contains("**") && !text.contains("__") && !text.contains('`')) return text
+    val out = StringBuilder(text.length)
+    var i = 0
+    var nextStar = -1
+    var nextUnderscore = -1
+    var nextBacktick = -1
+    while (i < text.length) {
+        val ch = text[i]
+        if (ch == '*' && i + 1 < text.length && text[i + 1] == '*') {
+            if (nextStar <= i + 1) {
+                nextStar = text.indexOf('*', i + 2).let { if (it < 0) text.length else it }
+            }
+            if (nextStar > i + 2 && nextStar + 1 < text.length && text[nextStar + 1] == '*') {
+                out.append(text, i + 2, nextStar)
+                i = nextStar + 2
+                continue
+            }
+            out.append("**")
+            i += 2
+            continue
+        }
+        if (ch == '_' && i + 1 < text.length && text[i + 1] == '_') {
+            if (nextUnderscore <= i + 1) {
+                nextUnderscore = text.indexOf('_', i + 2).let { if (it < 0) text.length else it }
+            }
+            if (nextUnderscore > i + 2 && nextUnderscore + 1 < text.length && text[nextUnderscore + 1] == '_') {
+                out.append(text, i + 2, nextUnderscore)
+                i = nextUnderscore + 2
+                continue
+            }
+            out.append("__")
+            i += 2
+            continue
+        }
+        if (ch == '`') {
+            if (nextBacktick <= i) {
+                nextBacktick = text.indexOf('`', i + 1).let { if (it < 0) text.length else it }
+            }
+            if (nextBacktick > i + 1 && nextBacktick < text.length) {
+                out.append(text, i + 1, nextBacktick)
+                i = nextBacktick + 1
+                continue
+            }
+            out.append('`')
+            i += 1
+            continue
+        }
+        out.append(ch)
+        i += 1
+    }
+    return out.toString()
 }
 
 private const val AUTO_BLOCK_PICKER_CHAR_THRESHOLD = 280
 private const val MAX_PARAGRAPH_BLOCK_CHARS = 240
 private const val MAX_CODE_BLOCK_LINES = 18
-private val BLANK_LINE_REGEX = Regex("""\n\s*\n+""")
-private val HORIZONTAL_RULE_REGEX = Regex("""^([-*_]\s*){3,}$""")
-private val HEADING_PREFIX_REGEX = Regex("""^#{1,6}\s+""")
-private val QUOTE_PREFIX_REGEX = Regex("""^(?:>\s*)+""")
-private val INLINE_LINK_REGEX = Regex("""\[([^\]]+)]\([^)]+\)""")
-private val INLINE_STYLE_REGEX = Regex("""\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`""")

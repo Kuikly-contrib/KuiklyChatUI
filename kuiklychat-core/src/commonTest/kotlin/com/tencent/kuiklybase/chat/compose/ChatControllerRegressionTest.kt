@@ -2,6 +2,7 @@ package com.tencent.kuiklybase.chat.compose
 
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatHistoryLoader
+import com.tencent.kuiklybase.chat.compose.core.ChatHistoryPage
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage
 import com.tencent.kuiklybase.chat.compose.core.ChatMessageSender
 import com.tencent.kuiklybase.chat.compose.core.ChatStreamEvent
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ChatControllerRegressionTest {
@@ -101,5 +103,66 @@ class ChatControllerRegressionTest {
         assertEquals(MessageStatus.STREAMING, controller.state.messages.last().status)
         gate.complete(Unit)
         testScheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun replaceExternalMessagesSkipsNoOpSnapshotAndPreservesPrefetch() = runTest(StandardTestDispatcher()) {
+        val bot = ChatUser("assistant")
+        val m1 = ChatMessage("m1", bot, listOf(MessagePart.Text("older")))
+        val m2 = ChatMessage("m2", bot, listOf(MessagePart.Text("current")))
+        val m3 = ChatMessage("m3", bot, listOf(MessagePart.Text("newer")))
+        var loaderCalls = 0
+        val loader = ChatHistoryLoader {
+            loaderCalls += 1
+            ChatHistoryPage(listOf(m1), hasMoreEarlier = false)
+        }
+        val controller = ChatController(
+            currentUser = ChatUser("user"),
+            scope = this,
+            historyLoader = loader,
+            initialMessages = listOf(m2),
+        )
+        controller.prefetchEarlier()
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, loaderCalls)
+
+        val stateBefore = controller.state
+        controller.replaceExternalMessages(listOf(m2.copy()))
+        assertSame(stateBefore, controller.state)
+
+        // Prefetched page stayed intact and mounts immediately without issuing another loader call.
+        controller.loadEarlier()
+        assertEquals(1, loaderCalls)
+        assertEquals(listOf("m1", "m2"), controller.state.messages.map { it.id })
+
+        // Distinct snapshot still replaces state as expected.
+        controller.replaceExternalMessages(listOf(m2, m3), hasMoreEarlier = true)
+        assertEquals(listOf("m2", "m3"), controller.state.messages.map { it.id })
+        assertTrue(controller.state.hasMoreEarlier)
+        controller.dispose()
+    }
+
+    @Test
+    fun upsertExternalMessageSkipsNoOpAndUpdatesAtomically() = runTest {
+        val controller = ChatController(ChatUser("user"), backgroundScope)
+        val streaming = ChatMessage(
+            id = "a1",
+            author = ChatUser("assistant"),
+            parts = listOf(MessagePart.Text("hello")),
+            status = MessageStatus.STREAMING,
+        )
+        controller.upsertExternalMessage(streaming)
+        val afterFirst = controller.state
+        assertTrue(afterFirst.isSending)
+        assertEquals(listOf(streaming), afterFirst.messages)
+
+        controller.upsertExternalMessage(streaming.copy())
+        assertSame(afterFirst, controller.state)
+
+        val finished = streaming.copy(status = MessageStatus.SENT)
+        controller.upsertExternalMessage(finished)
+        assertFalse(controller.state.isSending)
+        assertEquals(listOf(finished), controller.state.messages)
+        controller.dispose()
     }
 }

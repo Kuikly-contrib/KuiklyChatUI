@@ -269,7 +269,7 @@ internal fun AgentRunningSpinner(
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "agent_running_spinner")
-    val angle by transition.animateFloat(
+    val angleState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -278,13 +278,17 @@ internal fun AgentRunningSpinner(
         ),
         label = "agent_running_spinner_angle",
     )
-    Canvas(modifier = modifier.size(size)) {
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { rotationZ = angleState.value },
+    ) {
         val strokeWidthPx = 2.dp.toPx()
         val inset = strokeWidthPx / 2f + 0.5.dp.toPx()
         val arcSize = (minOf(this.size.width, this.size.height) - inset * 2f).coerceAtLeast(1f)
         drawArc(
             color = color,
-            startAngle = -90f + angle,
+            startAngle = -90f,
             sweepAngle = 240f,
             useCenter = false,
             topLeft = Offset(inset, inset),

@@ -3,17 +3,14 @@ package com.tencent.kuiklybase.chat.compose.agent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import com.tencent.kuikly.compose.animation.core.Animatable
-import com.tencent.kuikly.compose.animation.core.FastOutSlowInEasing
-import com.tencent.kuikly.compose.animation.core.tween
-import com.tencent.kuikly.compose.foundation.Canvas
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.border
 import com.tencent.kuikly.compose.foundation.clickable
@@ -27,7 +24,6 @@ import com.tencent.kuikly.compose.foundation.layout.fillMaxHeight
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.heightIn
 import com.tencent.kuikly.compose.foundation.layout.padding
-import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.layout.width
 import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
 import com.tencent.kuikly.compose.foundation.lazy.itemsIndexed
@@ -35,8 +31,6 @@ import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.draw.clip
-import com.tencent.kuikly.compose.ui.graphics.StrokeCap
-import com.tencent.kuikly.compose.ui.graphics.drawscope.Stroke
 import com.tencent.kuikly.compose.ui.graphics.graphicsLayer
 import com.tencent.kuikly.compose.ui.semantics.contentDescription
 import com.tencent.kuikly.compose.ui.semantics.semantics
@@ -46,13 +40,10 @@ import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
-import kotlin.math.abs
 
 private const val INITIAL_INLINE_PROCESS_ITEMS = 8
 private const val INLINE_PROCESS_PAGE_STEP = 16
 private const val FOOTER_COLLAPSE_MIN_ITEMS = 4
-private const val EXPAND_ANIM_MS = 180
-private const val COLLAPSE_ANIM_MS = 150
 
 @Composable
 public fun AgentRunProcessGroupSection(
@@ -67,35 +58,23 @@ public fun AgentRunProcessGroupSection(
     compactStyle: Boolean = false,
     maxExpandedHeightDp: Float? = null,
 ) {
-    val foldState = foldStateProvider()
-    val timelineState = timelineStateProvider()
-    val isExpanded = when {
-        group.groupId in foldState.manuallyExpandedRuns -> true
-        group.groupId in foldState.manuallyCollapsedRuns -> false
-        else -> !group.autoCollapsed
+    val latestFoldStateProvider by rememberUpdatedState(foldStateProvider)
+    val isExpanded by remember(group.groupId, group.autoCollapsed) {
+        derivedStateOf {
+            val foldState = latestFoldStateProvider()
+            when {
+                group.groupId in foldState.manuallyExpandedRuns -> true
+                group.groupId in foldState.manuallyCollapsedRuns -> false
+                else -> !group.autoCollapsed
+            }
+        }
     }
-
-    val progressAnim = remember(group.groupId) { Animatable(if (isExpanded) 1f else 0f) }
-    val progressState: State<Float> = progressAnim.asState()
-    var shouldRenderRows by remember(group.groupId) { mutableStateOf(isExpanded) }
     var visibleLimit by remember(group.groupId) { mutableIntStateOf(INITIAL_INLINE_PROCESS_ITEMS) }
 
-    if (isExpanded && !shouldRenderRows) shouldRenderRows = true
-
     LaunchedEffect(isExpanded) {
-        val target = if (isExpanded) 1f else 0f
-        if (isExpanded) shouldRenderRows = true
-        else if (visibleLimit > INITIAL_INLINE_PROCESS_ITEMS) visibleLimit = INITIAL_INLINE_PROCESS_ITEMS
-        if (abs(progressAnim.value - target) > 0.001f) {
-            progressAnim.animateTo(
-                targetValue = target,
-                animationSpec = tween(
-                    durationMillis = if (isExpanded) EXPAND_ANIM_MS else COLLAPSE_ANIM_MS,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
+        if (!isExpanded && visibleLimit > INITIAL_INLINE_PROCESS_ITEMS) {
+            visibleLimit = INITIAL_INLINE_PROCESS_ITEMS
         }
-        if (!isExpanded && progressAnim.value <= 0.001f) shouldRenderRows = false
     }
 
     val effectiveGroup = if (group.isExpanded == isExpanded) group else group.copy(isExpanded = isExpanded)
@@ -106,12 +85,16 @@ public fun AgentRunProcessGroupSection(
             onToggle = { onToggleGroup(group.groupId, isExpanded) },
             theme = theme,
             strings = strings,
-            expandProgressState = progressState,
         )
 
         val totalCount = group.processRecords.size
-        val showAllProcess = group.groupId in foldState.expandedAllRuns
-        if (shouldRenderRows && totalCount > 0) {
+        // Single-commit atomic expand avoids multi-frame height/translationY animations inside
+        // Kuikly reverseLayout LazyColumns, where async native frame commits can ghost items.
+        if (isExpanded && totalCount > 0) {
+            val showAllProcess by remember(group.groupId) {
+                derivedStateOf { group.groupId in latestFoldStateProvider().expandedAllRuns }
+            }
+            val timelineState = timelineStateProvider()
             val visibleRecords = remember(group.processRecords, visibleLimit, group.state, showAllProcess) {
                 if (showAllProcess || totalCount <= visibleLimit) group.processRecords
                 else if (group.state == AgentDisplayRunState.ACTIVE) group.processRecords.takeLast(visibleLimit)
@@ -120,7 +103,6 @@ public fun AgentRunProcessGroupSection(
             val hiddenCount = (totalCount - visibleRecords.size).coerceAtLeast(0)
             val showFooter = hiddenCount > 0 ||
                 (group.state != AgentDisplayRunState.ACTIVE && totalCount >= FOOTER_COLLAPSE_MIN_ITEMS)
-            val totalCurtainRows = visibleRecords.size + if (showFooter) 1 else 0
 
             val boundedHeight = maxExpandedHeightDp != null && maxExpandedHeightDp > 0f
             val startPadding = if (compactStyle) 14.dp else 21.dp
@@ -129,8 +111,7 @@ public fun AgentRunProcessGroupSection(
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier.matchParentSize()
-                        .padding(start = lineStartPadding, top = 2.dp, bottom = 6.dp)
-                        .graphicsLayer { alpha = progressState.value.coerceIn(0f, 1f) },
+                        .padding(start = lineStartPadding, top = 2.dp, bottom = 6.dp),
                 ) {
                     Box(modifier = Modifier.width(1.5.dp).fillMaxHeight().background(theme.line))
                 }
@@ -151,11 +132,10 @@ public fun AgentRunProcessGroupSection(
                                 )
                             }
                         }
-                        itemsIndexed(visibleRecords, key = { _, rec -> rec.recordId }) { index, record ->
+                        itemsIndexed(visibleRecords, key = { _, rec -> rec.recordId }) { _, record ->
                             AgentSessionCard(
-                                record = record, theme = theme, strings = strings, interactive = isExpanded,
+                                record = record, theme = theme, strings = strings, interactive = true,
                                 timelineState = timelineState, onAction = onCardAction,
-                                modifier = Modifier.processCurtainItem(progressState, index, totalCurtainRows),
                             )
                         }
                         if (showFooter) {
@@ -164,10 +144,9 @@ public fun AgentRunProcessGroupSection(
                                 AgentRunGroupInlineFooter(
                                     isActive = group.state == AgentDisplayRunState.ACTIVE,
                                     hiddenCount = hiddenCount, nextStepCount = nextStep,
-                                    interactive = isExpanded, theme = theme, strings = strings,
+                                    interactive = true, theme = theme, strings = strings,
                                     onExpandMore = { visibleLimit = (visibleLimit + INLINE_PROCESS_PAGE_STEP).coerceAtMost(totalCount) },
                                     onCollapse = { onToggleGroup(group.groupId, true) },
-                                    modifier = Modifier.processCurtainItem(progressState, visibleRecords.size, totalCurtainRows),
                                 )
                             }
                         }
@@ -182,12 +161,11 @@ public fun AgentRunProcessGroupSection(
                                 modifier = Modifier.padding(bottom = 4.dp),
                             )
                         }
-                        visibleRecords.forEachIndexed { index, record ->
+                        visibleRecords.forEach { record ->
                             key(record.recordId) {
                                 AgentSessionCard(
-                                    record = record, theme = theme, strings = strings, interactive = isExpanded,
+                                    record = record, theme = theme, strings = strings, interactive = true,
                                     timelineState = timelineState, onAction = onCardAction,
-                                    modifier = Modifier.processCurtainItem(progressState, index, totalCurtainRows),
                                 )
                             }
                         }
@@ -196,10 +174,9 @@ public fun AgentRunProcessGroupSection(
                             AgentRunGroupInlineFooter(
                                 isActive = group.state == AgentDisplayRunState.ACTIVE,
                                 hiddenCount = hiddenCount, nextStepCount = nextStep,
-                                interactive = isExpanded, theme = theme, strings = strings,
+                                interactive = true, theme = theme, strings = strings,
                                 onExpandMore = { visibleLimit = (visibleLimit + INLINE_PROCESS_PAGE_STEP).coerceAtMost(totalCount) },
                                 onCollapse = { onToggleGroup(group.groupId, true) },
-                                modifier = Modifier.processCurtainItem(progressState, visibleRecords.size, totalCurtainRows),
                             )
                         }
                     }

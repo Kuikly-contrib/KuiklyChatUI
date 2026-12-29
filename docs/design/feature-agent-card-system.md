@@ -19,6 +19,11 @@ Status: ✅ Implemented
 
 业务数据可以放在 `MessagePart.Custom` 中，通过 `ChatMessageBuilders.customMessageBuilder` 渲染。走 Builder 时，应为此类消息避开整条消息的 fallback renderer，例如传 `MessageRendererRegistry.Empty`。新增 SDK 卡片使用共享模型，并只在当前维护的 Compose UI 中添加渲染。
 
+## 列表展开与渲染约束
+
+- `AgentRunProcessGroupSection` 采用单帧原子展开/收起并通过 `derivedStateOf` 隔离单组折叠态，折叠态下跳过 `timelineStateProvider()` 读取。在 Kuikly `LazyColumn(reverseLayout = true)` 等反向滚动列表中，多帧高度变化或 `translationY` 渐进动画与原生异步帧提交叠合容易产生虚影或位置错乱，因此过程组展开应保持单帧提交。
+- 运行指示器 `AgentRunningSpinner` 仅绘制静态圆弧并通过 `Modifier.graphicsLayer { rotationZ = ... }` 在绘制层旋转，避免每帧触发重组和 Canvas 重绘。
+
 ## 非目标
 - 不替代 `ChatControllerSession` / `ChatScreen` 的普通消息渲染。
 - 协议解析与事件到 `AgentCard` 的映射由宿主负责。
