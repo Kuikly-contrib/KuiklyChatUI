@@ -96,7 +96,10 @@ internal fun extractSelectedBlockText(
     return builder.toString().trim('\n', '\r')
 }
 
-private fun splitPlainSelectionBlocks(source: String): List<ChatTextSelectionBlock> {
+internal fun splitPlainSelectionBlocks(
+    source: String,
+    paragraphLimit: Int = MAX_PARAGRAPH_BLOCK_CHARS,
+): List<ChatTextSelectionBlock> {
     val normalized = source.replace("\r\n", "\n").replace('\r', '\n').trim()
     if (normalized.isEmpty()) return emptyList()
     val blocks = mutableListOf<ChatTextSelectionBlock>()
@@ -104,7 +107,7 @@ private fun splitPlainSelectionBlocks(source: String): List<ChatTextSelectionBlo
     fun flushParagraph() {
         val trimmed = paragraph.toString().trim()
         paragraph.clear()
-        if (trimmed.isNotEmpty()) appendWrappedParagraph(blocks, trimmed)
+        if (trimmed.isNotEmpty()) appendWrappedParagraph(blocks, trimmed, paragraphLimit)
     }
     var lineStart = 0
     while (lineStart <= normalized.length) {
@@ -124,7 +127,11 @@ private fun splitPlainSelectionBlocks(source: String): List<ChatTextSelectionBlo
     return blocks
 }
 
-private fun splitMarkdownSelectionBlocks(source: String): List<ChatTextSelectionBlock> {
+internal fun splitMarkdownSelectionBlocks(
+    source: String,
+    paragraphLimit: Int = MAX_PARAGRAPH_BLOCK_CHARS,
+    codeLineLimit: Int = MAX_CODE_BLOCK_LINES,
+): List<ChatTextSelectionBlock> {
     val normalized = source.replace("\r\n", "\n").replace('\r', '\n').trim()
     if (normalized.isEmpty()) return emptyList()
     val blocks = mutableListOf<ChatTextSelectionBlock>()
@@ -135,8 +142,8 @@ private fun splitMarkdownSelectionBlocks(source: String): List<ChatTextSelection
         val raw = prose.toString().trim()
         prose.clear()
         if (raw.isEmpty()) return
-        val cleaned = raw.split('\n').mapNotNull(::stripMarkdownLinePrefix).joinToString("\n").trim()
-        if (cleaned.isNotEmpty()) appendWrappedParagraph(blocks, cleaned)
+        val cleaned = markdownProseToPlainText(raw).trim()
+        if (cleaned.isNotEmpty()) appendWrappedParagraph(blocks, cleaned, paragraphLimit)
     }
 
     var index = 0
@@ -152,7 +159,7 @@ private fun splitMarkdownSelectionBlocks(source: String): List<ChatTextSelection
                 index += 1
             }
             if (index < lines.size) index += 1
-            appendCodeBlock(blocks, body.toString().trimEnd())
+            appendCodeBlock(blocks, body.toString().trimEnd(), codeLineLimit)
             continue
         }
         if (lines[index].isBlank()) {
@@ -167,64 +174,169 @@ private fun splitMarkdownSelectionBlocks(source: String): List<ChatTextSelection
     return blocks
 }
 
-private fun appendWrappedParagraph(target: MutableList<ChatTextSelectionBlock>, text: String) {
-    if (text.length <= MAX_PARAGRAPH_BLOCK_CHARS) {
-        target += ChatTextSelectionBlock(text = text, kind = ChatTextSelectionBlockKind.TEXT)
-        return
+private data class SelectionParagraphPiece(val text: String, val separatorBefore: String)
+private data class SelectionParagraphAtom(val separatorBefore: String, val text: String)
+
+private fun appendWrappedParagraph(
+    target: MutableList<ChatTextSelectionBlock>,
+    text: String,
+    limit: Int,
+) {
+    val pieces = if (limit < 1 || text.length <= limit) {
+        listOf(SelectionParagraphPiece(text, ""))
+    } else {
+        packParagraphPieces(text, limit)
     }
-    var start = 0
-    var firstChunk = true
-    while (start < text.length) {
-        val limit = (start + MAX_PARAGRAPH_BLOCK_CHARS).coerceAtMost(text.length)
-        val splitAt = if (limit == text.length) {
-            limit
-        } else {
-            findSentenceBreak(text, start, limit)
-        }
-        val chunk = text.substring(start, splitAt).trim()
-        if (chunk.isNotEmpty()) {
-            target += ChatTextSelectionBlock(
-                text = chunk,
-                kind = ChatTextSelectionBlockKind.TEXT,
-                leadingSeparator = if (firstChunk) "\n\n" else "\n",
-            )
-            firstChunk = false
-        }
-        start = splitAt
+    pieces.forEachIndexed { index, piece ->
+        if (piece.text.isEmpty()) return@forEachIndexed
+        target += ChatTextSelectionBlock(
+            text = piece.text,
+            kind = ChatTextSelectionBlockKind.TEXT,
+            leadingSeparator = if (index == 0) "\n\n" else piece.separatorBefore,
+        )
     }
 }
 
-private fun appendCodeBlock(target: MutableList<ChatTextSelectionBlock>, code: String) {
-    if (code.isEmpty()) return
+private fun appendCodeBlock(
+    target: MutableList<ChatTextSelectionBlock>,
+    code: String,
+    lineLimit: Int,
+) {
+    if (code.isBlank()) return
     val lines = code.split('\n')
-    if (lines.size <= MAX_CODE_BLOCK_LINES) {
+    if (lineLimit < 1 || lines.size <= lineLimit) {
         target += ChatTextSelectionBlock(text = code, kind = ChatTextSelectionBlockKind.CODE)
         return
     }
     var index = 0
     var first = true
     while (index < lines.size) {
-        val end = (index + MAX_CODE_BLOCK_LINES).coerceAtMost(lines.size)
+        val end = (index + lineLimit).coerceAtMost(lines.size)
         val chunk = lines.subList(index, end).joinToString("\n")
-        target += ChatTextSelectionBlock(
-            text = chunk,
-            kind = ChatTextSelectionBlockKind.CODE,
-            leadingSeparator = if (first) "\n\n" else "\n",
-        )
-        first = false
+        if (chunk.isNotBlank()) {
+            target += ChatTextSelectionBlock(
+                text = chunk,
+                kind = ChatTextSelectionBlockKind.CODE,
+                leadingSeparator = if (first) "\n\n" else "\n",
+            )
+            first = false
+        }
         index = end
     }
 }
 
-private fun findSentenceBreak(text: String, start: Int, limit: Int): Int {
-    val minBreak = start + (MAX_PARAGRAPH_BLOCK_CHARS / 2)
-    for (i in (limit - 1) downTo minBreak) {
-        val ch = text[i]
-        if (ch == '\n' || ch == '。' || ch == '！' || ch == '？' || ch == '.' || ch == '!' || ch == '?') {
-            return i + 1
+private fun packParagraphPieces(text: String, limit: Int): List<SelectionParagraphPiece> {
+    val pieces = mutableListOf<SelectionParagraphPiece>()
+    var current = ""
+    var currentSeparator = ""
+    fun flush() {
+        if (current.isNotEmpty()) pieces += SelectionParagraphPiece(current, currentSeparator)
+        current = ""
+    }
+    for (atom in splitParagraphAtoms(text)) {
+        if (atom.text.length > limit) {
+            flush()
+            hardWrapPiece(atom.text, limit).forEachIndexed { index, chunk ->
+                pieces += SelectionParagraphPiece(
+                    text = chunk.text,
+                    separatorBefore = if (index == 0) atom.separatorBefore else chunk.separatorBefore,
+                )
+            }
+            continue
+        }
+        val joiner = if (current.isEmpty()) "" else atom.separatorBefore
+        val next = current + joiner + atom.text
+        if (current.isNotEmpty() && next.length > limit) {
+            flush()
+            current = atom.text
+            currentSeparator = atom.separatorBefore
+        } else {
+            if (current.isEmpty()) currentSeparator = atom.separatorBefore
+            current = next
         }
     }
-    return limit
+    flush()
+    return pieces
+}
+
+private fun splitParagraphAtoms(text: String): List<SelectionParagraphAtom> {
+    val atoms = mutableListOf<SelectionParagraphAtom>()
+    val buffer = StringBuilder()
+    var separatorBefore = ""
+    var index = 0
+    fun emit(nextSeparator: String) {
+        val value = buffer.toString().trim()
+        buffer.clear()
+        if (value.isEmpty()) {
+            if (nextSeparator == "\n") separatorBefore = "\n"
+            return
+        }
+        atoms += SelectionParagraphAtom(separatorBefore, value)
+        separatorBefore = nextSeparator
+    }
+    while (index < text.length) {
+        val char = text[index]
+        if (char == '\n') {
+            emit("\n")
+            index += 1
+            continue
+        }
+        buffer.append(char)
+        val sentenceEnd = char == '。' || char == '！' || char == '？' || char == '!' || char == '?' ||
+            (char == '.' && (index + 1 >= text.length || text[index + 1].isWhitespace()))
+        if (sentenceEnd) {
+            var next = index + 1
+            var separator = ""
+            if (next < text.length && (text[next] == ' ' || text[next] == '\t')) {
+                separator = " "
+                while (next < text.length && (text[next] == ' ' || text[next] == '\t')) next += 1
+            }
+            emit(separator)
+            index = next
+            continue
+        }
+        index += 1
+    }
+    emit("")
+    return atoms
+}
+
+private fun hardWrapPiece(text: String, limit: Int): List<SelectionParagraphPiece> {
+    if (limit < 1) return listOf(SelectionParagraphPiece(text, ""))
+    val pieces = mutableListOf<SelectionParagraphPiece>()
+    var rest = text.trim()
+    var separatorBefore = ""
+    while (rest.length > limit) {
+        var splitAt = limit
+        var breakChar = '\u0000'
+        var cursor = limit - 1
+        val earliest = limit / 2
+        while (cursor >= earliest) {
+            val candidate = rest[cursor]
+            if (candidate == '\n' || candidate == ' ' || candidate == '，' || candidate == '、' || candidate == '；') {
+                splitAt = cursor
+                breakChar = candidate
+                break
+            }
+            cursor -= 1
+        }
+        val chunk = rest.substring(0, splitAt).trim()
+        if (chunk.isNotEmpty()) pieces += SelectionParagraphPiece(chunk, separatorBefore)
+        if (breakChar == '\u0000') {
+            separatorBefore = ""
+            rest = rest.substring(splitAt).trimStart()
+        } else {
+            separatorBefore = if (breakChar == '\n') "\n" else if (breakChar == ' ') " " else ""
+            var next = splitAt + 1
+            while (next < rest.length && (rest[next] == ' ' || rest[next] == '\n')) {
+                if (rest[next] == '\n') separatorBefore = "\n"
+                next += 1
+            }
+            rest = rest.substring(next)
+        }
+    }
+    if (rest.isNotEmpty()) pieces += SelectionParagraphPiece(rest.trim(), separatorBefore)
+    return pieces
 }
 
 private fun openingFenceMarker(line: String): Char? {
@@ -241,140 +353,6 @@ private fun isClosingFenceLine(line: String, marker: Char): Boolean {
     return trimmed.length >= 3 && trimmed.all { it == marker }
 }
 
-private fun stripMarkdownLinePrefix(line: String): String? {
-    val trimmed = line.trim()
-    if (trimmed.isEmpty()) return null
-    if (isMarkdownHorizontalRule(trimmed)) return null
-    val withoutHeading = stripMarkdownHeadingPrefix(trimmed)
-    val withoutQuote = stripMarkdownQuotePrefix(withoutHeading)
-    val withoutLinks = stripMarkdownInlineLinks(withoutQuote)
-    return stripMarkdownInlineStyles(withoutLinks)
-        .trim()
-        .takeIf { it.isNotEmpty() }
-}
-
-private fun isMarkdownHorizontalRule(trimmed: String): Boolean {
-    var markerCount = 0
-    for (ch in trimmed) {
-        when {
-            ch == '-' || ch == '*' || ch == '_' -> markerCount += 1
-            ch.isWhitespace() -> Unit
-            else -> return false
-        }
-    }
-    return markerCount >= 3
-}
-
-private fun stripMarkdownHeadingPrefix(text: String): String {
-    var i = 0
-    while (i < text.length && i < 6 && text[i] == '#') i += 1
-    if (i == 0 || i >= text.length || !text[i].isWhitespace()) return text
-    while (i < text.length && text[i].isWhitespace()) i += 1
-    return text.substring(i)
-}
-
-private fun stripMarkdownQuotePrefix(text: String): String {
-    var i = 0
-    while (i < text.length && text[i] == '>') {
-        i += 1
-        while (i < text.length && text[i].isWhitespace()) i += 1
-    }
-    return if (i == 0) text else text.substring(i)
-}
-
-private fun stripMarkdownInlineLinks(text: String): String {
-    if (!text.contains("](")) return text
-    val out = StringBuilder(text.length)
-    var i = 0
-    var nextCloseBracket = -1
-    while (i < text.length) {
-        val open = text.indexOf('[', i)
-        if (open < 0) {
-            out.append(text, i, text.length)
-            break
-        }
-        if (nextCloseBracket <= open) {
-            nextCloseBracket = text.indexOf(']', open + 1)
-        }
-        if (nextCloseBracket < 0) {
-            out.append(text, i, text.length)
-            break
-        }
-        if (nextCloseBracket + 1 < text.length && text[nextCloseBracket + 1] == '(') {
-            val closeParen = text.indexOf(')', nextCloseBracket + 2)
-            if (closeParen < 0) {
-                out.append(text, i, text.length)
-                break
-            }
-            if (nextCloseBracket > open + 1 && closeParen > nextCloseBracket + 2) {
-                out.append(text, i, open)
-                out.append(text, open + 1, nextCloseBracket)
-            } else {
-                out.append(text, i, closeParen + 1)
-            }
-            i = closeParen + 1
-        } else {
-            out.append(text, i, nextCloseBracket + 1)
-            i = nextCloseBracket + 1
-        }
-    }
-    return out.toString()
-}
-
-private fun stripMarkdownInlineStyles(text: String): String {
-    if (!text.contains("**") && !text.contains("__") && !text.contains('`')) return text
-    val out = StringBuilder(text.length)
-    var i = 0
-    var nextStar = -1
-    var nextUnderscore = -1
-    var nextBacktick = -1
-    while (i < text.length) {
-        val ch = text[i]
-        if (ch == '*' && i + 1 < text.length && text[i + 1] == '*') {
-            if (nextStar <= i + 1) {
-                nextStar = text.indexOf('*', i + 2).let { if (it < 0) text.length else it }
-            }
-            if (nextStar > i + 2 && nextStar + 1 < text.length && text[nextStar + 1] == '*') {
-                out.append(text, i + 2, nextStar)
-                i = nextStar + 2
-                continue
-            }
-            out.append("**")
-            i += 2
-            continue
-        }
-        if (ch == '_' && i + 1 < text.length && text[i + 1] == '_') {
-            if (nextUnderscore <= i + 1) {
-                nextUnderscore = text.indexOf('_', i + 2).let { if (it < 0) text.length else it }
-            }
-            if (nextUnderscore > i + 2 && nextUnderscore + 1 < text.length && text[nextUnderscore + 1] == '_') {
-                out.append(text, i + 2, nextUnderscore)
-                i = nextUnderscore + 2
-                continue
-            }
-            out.append("__")
-            i += 2
-            continue
-        }
-        if (ch == '`') {
-            if (nextBacktick <= i) {
-                nextBacktick = text.indexOf('`', i + 1).let { if (it < 0) text.length else it }
-            }
-            if (nextBacktick > i + 1 && nextBacktick < text.length) {
-                out.append(text, i + 1, nextBacktick)
-                i = nextBacktick + 1
-                continue
-            }
-            out.append('`')
-            i += 1
-            continue
-        }
-        out.append(ch)
-        i += 1
-    }
-    return out.toString()
-}
-
 private const val AUTO_BLOCK_PICKER_CHAR_THRESHOLD = 280
-private const val MAX_PARAGRAPH_BLOCK_CHARS = 240
-private const val MAX_CODE_BLOCK_LINES = 18
+private const val MAX_PARAGRAPH_BLOCK_CHARS = 280
+private const val MAX_CODE_BLOCK_LINES = 32

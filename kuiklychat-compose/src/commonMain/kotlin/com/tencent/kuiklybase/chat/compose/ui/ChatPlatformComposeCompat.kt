@@ -36,3 +36,6 @@ internal expect fun ChatPlatformSelectionContainer(
     onSelectionCancel: () -> Unit,
     content: @Composable () -> Unit,
 )
+
+@Composable
+internal expect fun ChatPlatformDisableSelection(content: @Composable () -> Unit)

@@ -35,3 +35,8 @@ internal actual fun ChatPlatformSelectionContainer(
 ) {
     content()
 }
+
+@Composable
+internal actual fun ChatPlatformDisableSelection(content: @Composable () -> Unit) {
+    content()
+}

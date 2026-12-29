@@ -5,7 +5,30 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-private val TOOL_SUMMARY_KEYS = listOf("command", "cmd", "raw", "path", "file_path", "file", "query", "url", "pattern")
+private val TOOL_SUMMARY_KEYS = listOf(
+    "title",
+    "description",
+    "objective",
+    "task",
+    "task_name",
+    "name",
+    "question",
+    "prompt",
+    "message",
+    "command",
+    "cmd",
+    "raw",
+    "query",
+    "pattern",
+    "url",
+    "uri",
+    "file_path",
+    "file",
+    "path",
+    "target",
+    "action",
+    "status",
+)
 private val SHELL_WRAPPER_PREFIXES = listOf("/bin/zsh -lc ", "/bin/bash -lc ", "zsh -lc ", "bash -lc ", "sh -c ")
 private val LENIENT_JSON = Json { isLenient = true }
 private const val MAX_JSON_PARSE_CHARS = 8_192

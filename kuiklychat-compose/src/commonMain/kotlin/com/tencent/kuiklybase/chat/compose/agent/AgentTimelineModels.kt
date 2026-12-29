@@ -194,6 +194,7 @@ public data class AgentDisplayGroup(
     val startedAtMs: Long? = null,
     val durationMs: Long? = null,
     val processHint: String? = null,
+    val isIntermediateSegment: Boolean = false,
 )
 
 public sealed class AgentTimelineDisplayRow {

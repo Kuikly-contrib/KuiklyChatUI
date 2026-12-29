@@ -13,12 +13,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tencent.kuikly.compose.foundation.background
+import com.tencent.kuikly.compose.foundation.border
 import com.tencent.kuikly.compose.foundation.clickable
 import com.tencent.kuikly.compose.foundation.layout.Arrangement
+import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.Row
 import com.tencent.kuikly.compose.foundation.layout.fillMaxWidth
 import com.tencent.kuikly.compose.foundation.layout.padding
+import com.tencent.kuikly.compose.foundation.layout.size
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
 import com.tencent.kuikly.compose.material3.Text
@@ -26,10 +29,16 @@ import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.draw.clip
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.semantics.contentDescription
+import com.tencent.kuikly.compose.ui.semantics.semantics
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.utils.PlatformUtils
+import com.tencent.kuiklybase.chat.compose.agent.AgentGlyph
+import com.tencent.kuiklybase.chat.compose.agent.AgentGlyphIcon
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
+import com.tencent.kuiklybase.chat.compose.ui.ChatCopyMenuIcon
+import com.tencent.kuiklybase.chat.compose.ui.ChatPlatformDisableSelection
 import com.tencent.kuiklybase.markdown.annotator.LocalUriHandler
 import com.tencent.kuiklybase.markdown.annotator.UriHandler
 import com.tencent.kuiklybase.markdown.compat.createMarkdownParser
@@ -65,6 +74,9 @@ public fun interface ChatMarkdownBlockRenderer {
 internal val LocalChatListState = staticCompositionLocalOf<LazyListState?> { null }
 private val LocalCopyCodeHandler = staticCompositionLocalOf<((String) -> Unit)?> { null }
 private val LocalMarkdownCustomBlocks = staticCompositionLocalOf<Map<String, ChatMarkdownBlockRenderer>> { emptyMap() }
+private val LocalCodeHeaderBackground = staticCompositionLocalOf { Color.Unspecified }
+private val LocalCodeBorderColor = staticCompositionLocalOf { Color.Unspecified }
+private val COPIED_GREEN = Color(0xFF16A34A)
 
 internal fun resolveMarkdownCustomBlockRenderer(
     language: String?,
@@ -79,6 +91,8 @@ private val CHAT_MARKDOWN_COMPONENTS: MarkdownComponents = markdownComponents(
     codeFence = { model ->
         val onCopy = LocalCopyCodeHandler.current
         val customBlocks = LocalMarkdownCustomBlocks.current
+        val headerBg = LocalCodeHeaderBackground.current
+        val borderColor = LocalCodeBorderColor.current
         val isComplete = model.node.children.lastOrNull()?.type?.name == "CODE_FENCE_END"
         MarkdownCodeFence(
             content = model.content,
@@ -97,6 +111,7 @@ private val CHAT_MARKDOWN_COMPONENTS: MarkdownComponents = markdownComponents(
                 return@MarkdownCodeFence
             }
             val colors = LocalMarkdownColors.current
+            val shape = RoundedCornerShape(CHAT_MARKDOWN_DIMENS.codeBackgroundCornerSize)
             var copied by remember(code) { mutableStateOf(false) }
             LaunchedEffect(copied) {
                 if (copied) {
@@ -108,33 +123,55 @@ private val CHAT_MARKDOWN_COMPONENTS: MarkdownComponents = markdownComponents(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.codeBackground),
+                    .clip(shape)
+                    .background(colors.codeBackground)
+                    .then(
+                        if (borderColor != Color.Unspecified) {
+                            Modifier.border(0.5.dp, borderColor, shape)
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 if (!language.isNullOrBlank() || onCopy != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.inlineCodeBackground)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = language.orEmpty().ifBlank { "code" },
-                            color = colors.text.copy(alpha = 0.72f),
-                            fontSize = 11.sp,
-                        )
-                        if (onCopy != null) {
+                    ChatPlatformDisableSelection {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    headerBg.takeUnless { it == Color.Unspecified }
+                                        ?: colors.inlineCodeBackground,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = if (copied) "已复制" else "复制代码",
-                                color = colors.linkText,
+                                text = language.orEmpty().ifBlank { "code" },
+                                color = colors.text.copy(alpha = 0.68f),
                                 fontSize = 11.sp,
-                                modifier = Modifier.clickable {
-                                    onCopy(code)
-                                    copied = true
-                                },
                             )
+                            if (onCopy != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .semantics {
+                                            contentDescription = if (copied) "已复制" else "复制代码"
+                                        }
+                                        .clickable {
+                                            onCopy(code)
+                                            copied = true
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (copied) {
+                                        AgentGlyphIcon(AgentGlyph.CHECK, COPIED_GREEN, 14.dp)
+                                    } else {
+                                        ChatCopyMenuIcon(colors.text.copy(alpha = 0.68f), Modifier.size(14.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -159,18 +196,19 @@ private val SHARED_MARKDOWN_PARSER = createMarkdownParser(
  * Bounded LRU cache of completed [MarkdownState] ASTs keyed by exact content string.
  */
 private object ChatMarkdownStateCache {
-    private const val MAX_ENTRIES = 256
+    private const val MAX_ENTRIES = 128
+    private const val MAX_CACHED_CONTENT_CHARS = 24_000
     private val entries = LinkedHashMap<String, MarkdownState>()
 
     fun get(content: String): MarkdownState? {
-        if (content.isEmpty()) return null
+        if (content.isEmpty() || content.length > MAX_CACHED_CONTENT_CHARS) return null
         val state = entries.remove(content) ?: return null
         entries[content] = state
         return state
     }
 
     fun put(content: String, state: MarkdownState) {
-        if (content.isEmpty() || state.nodeListState.isEmpty()) return
+        if (content.isEmpty() || content.length > MAX_CACHED_CONTENT_CHARS || state.nodeListState.isEmpty()) return
         entries.remove(content)
         entries[content] = state
         while (entries.size > MAX_ENTRIES) {
@@ -182,7 +220,7 @@ private object ChatMarkdownStateCache {
 
 /**
  * Public Compose Markdown renderer with streaming AST support, scroll pause gate,
- * code copy button, and LRU AST caching for completed messages.
+ * code copy button, HTML-in-code-span preservation, and bounded LRU AST caching.
  */
 @Composable
 public fun ChatMarkdownView(
@@ -198,7 +236,6 @@ public fun ChatMarkdownView(
     onCopyCode: ((String) -> Unit)? = null,
     customBlocks: Map<String, ChatMarkdownBlockRenderer> = emptyMap(),
 ) {
-    val isDarkSurface = isChatMarkdownDarkSurface(theme, isMine)
     val style = remember(theme, isMine) { chatMarkdownStyle(theme, isMine) }
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val currentOnCopyCode by rememberUpdatedState(onCopyCode)
@@ -213,7 +250,7 @@ public fun ChatMarkdownView(
             }
         }
     }
-    val highlighter = codeHighlighter ?: remember(isDarkSurface) { chatCodeHighlighter(isDarkSurface) }
+    val highlighter = codeHighlighter ?: remember(style.isDarkSurface) { chatCodeHighlighter(style.isDarkSurface) }
     val copyCodeLambda = remember {
         { code: String -> currentOnCopyCode?.invoke(code) ?: Unit }
     }
@@ -222,6 +259,8 @@ public fun ChatMarkdownView(
         LocalMarkdownCodeHighlighter provides highlighter,
         LocalCopyCodeHandler provides if (onCopyCode != null) copyCodeLambda else null,
         LocalMarkdownCustomBlocks provides customBlocks,
+        LocalCodeHeaderBackground provides style.codeHeaderBackground,
+        LocalCodeBorderColor provides style.codeBorderColor,
     ) {
         if (isStreaming) {
             val streamingKey = messageId ?: content.hashCode()
@@ -249,6 +288,9 @@ public fun ChatMarkdownView(
                 streamingMarkdownState = streamingState,
                 colors = style.colors,
                 typography = style.typography,
+                padding = CHAT_MARKDOWN_PADDING,
+                dimens = CHAT_MARKDOWN_DIMENS,
+                annotator = CHAT_MARKDOWN_ANNOTATOR,
                 components = CHAT_MARKDOWN_COMPONENTS,
                 modifier = modifier.fillMaxWidth(),
             )
@@ -261,6 +303,9 @@ public fun ChatMarkdownView(
                     state = cachedState,
                     colors = style.colors,
                     typography = style.typography,
+                    padding = CHAT_MARKDOWN_PADDING,
+                    dimens = CHAT_MARKDOWN_DIMENS,
+                    annotator = CHAT_MARKDOWN_ANNOTATOR,
                     components = CHAT_MARKDOWN_COMPONENTS,
                     modifier = modifier.fillMaxWidth(),
                 )
@@ -279,6 +324,9 @@ public fun ChatMarkdownView(
                     state = freshState,
                     colors = style.colors,
                     typography = style.typography,
+                    padding = CHAT_MARKDOWN_PADDING,
+                    dimens = CHAT_MARKDOWN_DIMENS,
+                    annotator = CHAT_MARKDOWN_ANNOTATOR,
                     components = CHAT_MARKDOWN_COMPONENTS,
                     modifier = modifier.fillMaxWidth(),
                 )
