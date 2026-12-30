@@ -2,6 +2,7 @@ package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.tencent.kuikly.compose.foundation.MutatePriority
@@ -94,17 +95,74 @@ internal fun nextChatEndScroll(
     return ChatEndScrollAction.JumpTo(lastIndex)
 }
 
+internal enum class ChatBottomFollowEvent {
+    USER_DRAG_AWAY_FROM_BOTTOM,
+    USER_SCROLL_SETTLED_AT_BOTTOM,
+    USER_SCROLLED_AWAY_FROM_BOTTOM,
+    USER_TAP_SCROLL_TO_BOTTOM,
+    USER_TRIGGER_LOAD_EARLIER,
+    OUTGOING_MESSAGE_SENT,
+    CONVERSATION_RESET_BOTTOM,
+    CONVERSATION_RESET_TOP,
+}
+
+internal fun reduceChatBottomFollow(
+    currentlyFollowing: Boolean,
+    event: ChatBottomFollowEvent,
+): Boolean = when (event) {
+    ChatBottomFollowEvent.USER_DRAG_AWAY_FROM_BOTTOM,
+    ChatBottomFollowEvent.USER_SCROLLED_AWAY_FROM_BOTTOM,
+    ChatBottomFollowEvent.USER_TRIGGER_LOAD_EARLIER,
+    ChatBottomFollowEvent.CONVERSATION_RESET_TOP -> false
+    ChatBottomFollowEvent.USER_SCROLL_SETTLED_AT_BOTTOM,
+    ChatBottomFollowEvent.USER_TAP_SCROLL_TO_BOTTOM,
+    ChatBottomFollowEvent.OUTGOING_MESSAGE_SENT,
+    ChatBottomFollowEvent.CONVERSATION_RESET_BOTTOM -> true
+}
+
+internal data class ChatTailLayoutExtent(
+    val totalItemsCount: Int,
+    val lastVisibleIndex: Int,
+    val lastVisibleBottomPx: Int,
+    val viewportEndOffset: Int,
+)
+
+internal fun captureChatTailLayoutExtent(listState: LazyListState): ChatTailLayoutExtent? {
+    val info = listState.layoutInfo
+    val total = info.totalItemsCount
+    if (total <= 0 || info.viewportEndOffset <= 0) return null
+    val last = info.visibleItemsInfo.lastOrNull() ?: return null
+    return ChatTailLayoutExtent(
+        totalItemsCount = total,
+        lastVisibleIndex = last.index,
+        lastVisibleBottomPx = last.offset + last.size,
+        viewportEndOffset = info.viewportEndOffset,
+    )
+}
+
+internal fun needsBottomFollowScroll(
+    extent: ChatTailLayoutExtent?,
+    thresholdPx: Int = 4,
+): Boolean {
+    if (extent == null || extent.totalItemsCount <= 0 || extent.viewportEndOffset <= 0) return false
+    if (extent.lastVisibleIndex < extent.totalItemsCount - 1) return true
+    return remainingScrollDistance(extent.lastVisibleBottomPx, 0, extent.viewportEndOffset) > thresholdPx.coerceAtLeast(0)
+}
+
 internal suspend fun scrollLazyListToTrueBottom(
     listState: LazyListState,
     thresholdPx: Int = 4,
     cancelInertia: Boolean = false,
+    shouldContinue: () -> Boolean = { true },
 ) {
+    if (!shouldContinue()) return
     if (cancelInertia) {
         // Abort any native UIScrollView / RecyclerView fling deceleration before snapping to bottom.
         listState.stopScroll(MutatePriority.PreventUserInput)
         withFrameNanos { }
     }
     repeat(8) {
+        if (!shouldContinue()) return
         val info = listState.layoutInfo
         val total = info.totalItemsCount
         if (total <= 0) return
@@ -143,11 +201,37 @@ public class ChatListScrollState(
 ) {
     private var activeScrollJob: Job? = null
     private var throttledScrollJob: Job? = null
+    private var pendingFollow: Boolean = false
     private var programmaticScrollDepth by mutableIntStateOf(0)
+
+    /** Sticky bottom-follow flag: stays true during streaming growth until the user scrolls away. */
+    public var isFollowingBottom: Boolean by mutableStateOf(true)
+        internal set
 
     /** True while a library-initiated scroll is in flight so user-scroll observers ignore it. */
     internal val isProgrammaticScrolling: Boolean
         get() = programmaticScrollDepth > 0
+
+    internal fun onBottomFollowEvent(event: ChatBottomFollowEvent) {
+        val next = reduceChatBottomFollow(isFollowingBottom, event)
+        if (isFollowingBottom != next) {
+            isFollowingBottom = next
+        }
+        if (!next) {
+            cancelAutoFollow()
+        }
+    }
+
+    internal fun cancelAutoFollow() {
+        pendingFollow = false
+        throttledScrollJob?.cancel()
+        throttledScrollJob = null
+    }
+
+    internal fun enableFollowAndScrollToBottom() {
+        isFollowingBottom = true
+        scrollToBottom(force = true)
+    }
 
     internal suspend inline fun <T> runProgrammaticScroll(block: () -> T): T {
         programmaticScrollDepth += 1
@@ -172,23 +256,51 @@ public class ChatListScrollState(
     }
 
     public fun scrollToBottom(force: Boolean = false) {
-        if (!force && !isNearBottom(thresholdPx = 48)) return
-        throttledScrollJob?.cancel()
-        throttledScrollJob = null
+        if (!force && !isFollowingBottom && !isNearBottom(thresholdPx = 48)) return
+        if (force) {
+            isFollowingBottom = true
+        }
+        cancelAutoFollow()
         activeScrollJob?.cancel()
         activeScrollJob = scope.launch {
             runProgrammaticScroll { scrollLazyListToTrueBottom(listState, cancelInertia = true) }
         }
     }
 
-    /** Coalesces rapid streaming tail updates to avoid cancelling/restarting scroll loops on every token. */
-    internal fun scrollToBottomThrottled(force: Boolean = false, minIntervalMs: Long = 64L) {
-        if (!force && !isNearBottom(thresholdPx = 48)) return
-        if (isNearBottom(thresholdPx = 4)) return
+    /**
+     * Smoothly follows rapid streaming tail growth without dropping frames to stale pre-layout
+     * measurements or fighting user touch/scroll gestures.
+     */
+    internal fun followToBottom(
+        minIntervalMs: Long = 32L,
+        shouldContinue: () -> Boolean = { isFollowingBottom },
+    ) {
+        if (!shouldContinue()) return
+        pendingFollow = true
         if (throttledScrollJob?.isActive == true) return
         throttledScrollJob = scope.launch {
-            if (minIntervalMs > 0L) kotlinx.coroutines.delay(minIntervalMs)
-            runProgrammaticScroll { scrollLazyListToTrueBottom(listState) }
+            while (pendingFollow && shouldContinue()) {
+                pendingFollow = false
+                withFrameNanos { }
+                if (!shouldContinue()) break
+                runProgrammaticScroll {
+                    scrollLazyListToTrueBottom(
+                        listState = listState,
+                        thresholdPx = 4,
+                        cancelInertia = false,
+                        shouldContinue = shouldContinue,
+                    )
+                }
+                if (pendingFollow && minIntervalMs > 0L) {
+                    kotlinx.coroutines.delay(minIntervalMs)
+                }
+            }
         }
+    }
+
+    /** Coalesces rapid streaming tail updates to avoid cancelling/restarting scroll loops on every token. */
+    internal fun scrollToBottomThrottled(force: Boolean = false, minIntervalMs: Long = 32L) {
+        if (!force && !isFollowingBottom && !isNearBottom(thresholdPx = 48)) return
+        followToBottom(minIntervalMs = minIntervalMs, shouldContinue = { force || isFollowingBottom })
     }
 }

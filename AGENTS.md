@@ -3,16 +3,17 @@
 ## 项目简介
 KuiklyChat 是一套基于 Kuikly（Kotlin Multiplatform）的跨端 Chat UI 组件库。宿主可通过通用流式接口接入 AG-UI 或自有协议；支持的发布目标见 `README.md`。
 
-当前版本是 `1.4.0`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
+当前版本是 `1.5.0`；public dump 仍是文本基线，不是 binary ABI 承诺。宿主按需依赖发布模块；接入说明：`docs/api/host-integration.md`，使用指南：`docs/api/usage.md`。
 
 ## 快速导航
 | 你想做什么 | 去哪里看 |
 |-----------|---------|
 | 了解模块构成、目录职责、使用方式 | `README.md`、`docs/api/host-integration.md`、`docs/api/usage.md`、`docs/api/chat-ui.md` |
 | 接入 AG-UI 或自有流式数据 | `docs/design/feature-agui-protocol.md` |
-| 新增/修改 Compose Chat SDK | `kuiklychat-compose/` + `kuiklychat-core/` |
-| 新增/修改消息卡片（Compose DSL 渲染层） | `kuiklychat-compose/src/commonMain/.../compose/agentcard/` |
-| 处理流式传输与 provider | `kuiklychat-ai/src/commonMain/.../kuiklyai/` |
+| 新增/修改 Compose Chat SDK（列表、插槽、附件选择器、过程组绑定） | `kuiklychat-compose/src/commonMain/.../compose/ui/` + `kuiklychat-core/` |
+| 新增/修改 Agent 过程组与运行态卡片 | `kuiklychat-compose/src/commonMain/.../compose/agent/`、`compose/agentcard/` |
+| Android 原生附件选择器默认实现 | `kuiklychat-compose/src/androidMain/.../compose/platform/android/` |
+| 处理流式传输与 LLM provider（按需，纯 UI 宿主无需引入） | `kuiklychat-ai/src/commonMain/.../kuiklyai/` |
 | 数据模型、主题、仓库 | `kuiklychat-core/`（以及已冻结的 `kuiklychat-compat/.../model/`） |
 | Kuikly DSL 会话页（**已冻结，仅维护**） | `kuiklychat-compat/.../session/controller/`、`channel/` |
 | 构建/版本/发布到 Maven | `build.gradle.kts`、`buildSrc/`、`publish-maven.sh` |
@@ -27,7 +28,8 @@ KuiklyChat 是一套基于 Kuikly（Kotlin Multiplatform）的跨端 Chat UI 组
 
 ## 架构要点
 - 发布模块：`:kuiklychat-core` / `:kuiklychat-compose` / `:kuiklychat-compat`（**暂时冻结，仅保留编译与发布以兼容存量宿主**） / `:kuiklychat-ai` / `:kuiklychat-testing`，以及 Android 原生模块 `:KuiklyChatAndroid`。
-- **唯一主维护 UI 为 `:kuiklychat-compose`**；新功能、新卡片与新交互只在此模块迭代，不再向 `kuiklychat-compat`（Kuikly DSL）同步。
+- **唯一主维护 UI 为 `:kuiklychat-compose`**；内置 Compose Markdown（`api` 传递 `com.tencent.kuiklybase:markdown`）、跨端附件选择器契约与 Android 默认实现（`ChatAttachmentPicker` / `AndroidChatAttachmentPickerRegistry` / `chatAttachmentPickerExternalModules()`，纯 UI 宿主无需依赖 `kuiklychat-ai`）、以及原生 Agent 过程组绑定（`ChatSlots.agentProcess` / `ChatAgentProcessBinding`）。新功能、新卡片与新交互只在此模块迭代，不再向 `kuiklychat-compat`（Kuikly DSL）同步。
+- **统一消息覆盖入口**：统一采用 `ChatSlots.messageRowContent(message, groupStatus, defaultRow)`（`defaultRow()` 渲染完整默认行或原生 `agentProcess`）配合 `ChatSlots.textPartContent` 与 `LocalChatMessageSelection`；旧版 `slots.messageContent`、`ChatMessageBuilders` 与 `MessageRendererRegistry` 仅保留兼容并标记废弃。
 - 消息模型只有一套：共用 `compose.core.ChatMessage` + `MessagePart.AgentCardContent` / `AgentCard`。新卡片只扩这一套模型。
 - `MessagePart.AgentCardContent` 短期保留，不要再往 Core 塞卡片字段。
 - 数据流：`kuiklychat-ai` 的 provider / transport → `ChatController` → Compose UI（`kuiklychat-compose`）；后端协议细节不得进入 UI 层。

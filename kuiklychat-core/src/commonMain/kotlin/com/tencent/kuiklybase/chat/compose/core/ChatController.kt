@@ -144,12 +144,13 @@ public class ChatController(
         lastUserPrompt = text
         lastUserSubmission = message
         val isQueued = sender != null &&
-            (state.isSending || state.connectionState == ChatConnectionState.DISCONNECTED)
+            (internalRequestActive || state.connectionState == ChatConnectionState.DISCONNECTED)
         if (isQueued) sendQueue.addLast(message)
         _state.value = state.copy(
             messages = state.messages + message,
             queuedMessages = if (isQueued) state.queuedMessages + message else state.queuedMessages,
-            isSending = sender != null,
+            isSending = sender != null || externalStreamingMessageIds.isNotEmpty(),
+            isSubmitting = if (sender != null) (!isQueued || internalRequestActive) else false,
             error = null,
             lastMessageId = message.id,
             draftText = "",
@@ -207,7 +208,7 @@ public class ChatController(
         requestJob?.cancel()
         requestJob = null
         internalRequestActive = false
-        _state.value = state.copy(isSending = false)
+        _state.value = state.copy(isSending = false, isSubmitting = false)
         val partialAssistant = activeAssistantId?.let { assistantId ->
             state.messages.firstOrNull { it.id == assistantId }
         }
@@ -235,7 +236,7 @@ public class ChatController(
         startNextQueuedIfNeeded()
     }
     public fun retryMessage(messageId: String) {
-        if (state.isSending) return
+        if (state.isSubmitting) return
         val failed = state.messages.firstOrNull { it.id == messageId } ?: return
         if (failed.status != MessageStatus.FAILED && failed.status != MessageStatus.STREAMING_PARTIAL) return
         val submission = resolveRetrySubmission(failed) ?: return

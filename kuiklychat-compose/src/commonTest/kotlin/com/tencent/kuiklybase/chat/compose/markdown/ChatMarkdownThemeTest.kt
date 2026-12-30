@@ -103,4 +103,28 @@ class ChatMarkdownThemeTest {
         assertTrue(fixedText.contains("<iframe>"), "fixedText=[$fixedText]")
         assertTrue(fixedText.contains("onclick"), "fixedText=[$fixedText]")
     }
+
+    @Test
+    fun typographyUsesComfortableLineHeightsAndBlockSpacingSkipsLeadingBlock() {
+        val style = chatMarkdownStyle(ChatTheme.Default.copy(fontSize = 16f), isMine = false)
+        assertEquals(16f, style.typography.paragraph.fontSize.value)
+        assertEquals(28f, style.typography.paragraph.lineHeight.value)
+        assertEquals(24f, style.typography.code.lineHeight.value)
+        assertTrue(style.typography.h1.lineHeight.value >= 31f)
+        assertEquals(8.dp, CHAT_MARKDOWN_PADDING.listItemBottom)
+
+        val doc = "第一段\n\n## 小节标题\n\n第二段\n\n- 列表项"
+        val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(doc)
+        val blocks = root.children.filter {
+            it.type == MarkdownElementTypes.PARAGRAPH ||
+                it.type == MarkdownElementTypes.ATX_2 ||
+                it.type == MarkdownElementTypes.UNORDERED_LIST
+        }
+        assertEquals(4, blocks.size)
+        assertEquals(0f, markdownBlockTopSpacingDp(doc, blocks[0]))
+        assertEquals(16f, markdownBlockTopSpacingDp(doc, blocks[1]))
+        assertEquals(10f, markdownBlockTopSpacingDp(doc, blocks[2]))
+        assertEquals(8f, markdownBlockTopSpacingDp(doc, blocks[3]))
+        assertEquals(4f, markdownBlockTopSpacingDp(doc, blocks[3], listDepth = 1))
+    }
 }

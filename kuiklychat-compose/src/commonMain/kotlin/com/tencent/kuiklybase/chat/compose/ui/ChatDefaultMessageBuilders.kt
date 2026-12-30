@@ -11,6 +11,11 @@ import com.tencent.kuiklybase.chat.compose.core.MessagePart
  * Optional built-in media and location builders for hosts that want default UI without
  * implementing their own [ChatMessageBuilders].
  */
+@Suppress("DEPRECATION")
+@Deprecated(
+    message = "Prefer ChatSlots.messageRowContent / attachmentContent / systemMessageContent instead of ChatMessageBuilders.",
+    level = DeprecationLevel.WARNING,
+)
 public object ChatDefaultMessageBuilders {
 
     @Composable

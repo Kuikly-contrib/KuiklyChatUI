@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-07-27
+last_updated: 2026-12-29
 status: active
 owner: @kuikly-chat-team
 ---
@@ -16,7 +16,7 @@ owner: @kuikly-chat-team
 ## 检查清单
 1. **超长文件**：跑 `bash scripts/check-layer-deps.sh`，把「存量豁免，待拆分」的文件拆成更小模块；
    每拆完一个，从 `scripts/file-size-baseline.txt` 删掉对应行（门禁会校验清单不腐化）。清单见 `backlog.md`。
-2. **缺失测试**：找出 `KuiklyChat/src/commonMain` 下没有对应 `commonTest` 单测的关键逻辑（如新增的事件/卡片/映射），补充基础测试。
+2. **缺失测试**：找出 `kuiklychat-*/src/commonMain` 下没有对应 `commonTest` 单测的关键逻辑（如新增的事件/卡片/映射），补充基础测试。
 3. **未使用的 import**：清理所有未使用的 import 语句（`git grep` + 编译器告警）。
 4. **TODO/FIXME**：列出所有 TODO 和 FIXME，如果超过 30 天未处理则生成清理 PR。
 5. **重复代码**：找出高度相似的代码段（>10 行），提取为共享工具函数/扩展。
@@ -24,7 +24,7 @@ owner: @kuikly-chat-team
 
 ## 约束
 - 每个修复作为独立 PR，不要混在一起。
-- 每个 PR 修改后必须确保 `bash scripts/check-layer-deps.sh` 通过且 `./gradlew :KuiklyChat:testDebugUnitTest` 全绿（81 个用例）。
+- 每个 PR 修改后必须确保 `bash scripts/ci-gates.sh`（架构依赖 + 全模块 Android 编译与单测）全部通过。
 - PR 标题格式：`chore(cleanup): [具体描述]`。
 - 如果不确定某个修改是否安全，跳过并在 PR 中标注原因。
 - 不修改 `commonMain` 的平台隔离规则（见 `docs/architecture/boundaries.md`）。

@@ -38,7 +38,7 @@ pod 'OpenKuiklyIOSRender', '2.30.0'   # 与 Kuikly core 版本对齐
 pod 'KuiklyChatIOS', :path => '../KuiklyChatIOS'  # 本地开发
 
 # 发布后（podspec 在子目录）：
-# pod 'KuiklyChatIOS', :git => 'https://git.woa.com/kuikly/KuiklyChatUI.git', :tag => '1.0.0-2.1.21', :podspec => 'KuiklyChatIOS/KuiklyChatIOS.podspec'
+# pod 'KuiklyChatIOS', :git => 'https://git.woa.com/kuikly/KuiklyChatUI.git', :tag => '1.5.0-2.1.21', :podspec => 'KuiklyChatIOS/KuiklyChatIOS.podspec'
 pod 'shared', :path => '../shared'         # 你的 KMP 宿主页模块
 ```
 
@@ -48,15 +48,14 @@ pod 'shared', :path => '../shared'         # 你的 KMP 宿主页模块
 
 ```kotlin
 implementation("com.tencent.kuiklybase:kuiklychat-compose:<version>")
-// 或过渡伞（不含 testing）：implementation("com.tencent.kuiklybase:KuiklyChat:<version>")
 // 本地：implementation(project(":kuiklychat-compose"))
 ```
 
-在 `createExternalModules()` 合并所需的 Kotlin Module：
+在 `createExternalModules()` 合并所需的 Kotlin Module（均位于 `kuiklychat-compose` / `kuiklychat-core`，无需引入 `kuiklychat-ai`）：
 
 ```kotlin
 import com.tencent.kuiklybase.chat.compose.core.chatByteCacheExternalModules
-import com.tencent.kuiklybase.chat.kuiklyai.platform.chatAttachmentPickerExternalModules
+import com.tencent.kuiklybase.chat.compose.ui.chatAttachmentPickerExternalModules
 
 override fun createExternalModules(): Map<String, Module>? {
     val modules = (super.createExternalModules() as? HashMap<String, Module>) ?: hashMapOf()
@@ -92,9 +91,9 @@ cocoapods {
 
 | 平台 | KuiklyChat 依赖 | 原生包 | 图标资源 |
 |------|-----------------|--------|----------|
-| Android | Maven `KuiklyChat` | `KuiklyChatAndroid` | AAR 自动合并 assets |
-| iOS | Maven `KuiklyChat` | **`KuiklyChatIOS` Pod** | Pod `resources` 自动打入 App |
-| 鸿蒙 | Maven `KuiklyChat` | `@kuikly-open/chat-cache` | 见 `KuiklyChatOhos/README.md` |
+| Android | Maven `kuiklychat-compose` | `KuiklyChatAndroid` | AAR 自动合并 assets |
+| iOS | Maven `kuiklychat-compose` | **`KuiklyChatIOS` Pod** | Pod `resources` 自动打入 App |
+| 鸿蒙 | Maven `kuiklychat-compose`（`-2.0.21-KBA-010`） | `@kuikly-open/chat-cache` | 见 `KuiklyChatOhos/README.md` |
 
 ## 版本对齐
 

@@ -2,7 +2,6 @@ package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
 import com.tencent.kuikly.compose.coil3.rememberAsyncImagePainter
-import com.tencent.kuikly.compose.foundation.Canvas
 import com.tencent.kuikly.compose.foundation.Image
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.border
@@ -27,26 +26,21 @@ import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.draw.clip
-import com.tencent.kuikly.compose.ui.geometry.Offset
 import com.tencent.kuikly.compose.ui.graphics.Color
-import com.tencent.kuikly.compose.ui.graphics.StrokeCap
 import com.tencent.kuikly.compose.ui.layout.ContentScale
+import com.tencent.kuikly.compose.ui.semantics.contentDescription
+import com.tencent.kuikly.compose.ui.semantics.semantics
 import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.ui.text.style.TextOverflow
-import com.tencent.kuikly.compose.ui.unit.Dp
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 
-private val STRIP_THUMB_SIZE = 64.dp
-private val GALLERY_SINGLE_SIZE = 96.dp
-private val GALLERY_DOUBLE_SIZE = 88.dp
-private val GALLERY_GRID_SIZE = 76.dp
-private val FILE_TILE_WIDTH = 206.dp
-private val ATTACHMENT_GAP = 6.dp
-private val MAX_ROW_WIDTH = 240.dp
+private val STRIP_TILE_HEIGHT = 64.dp
+private val STRIP_TILE_SHAPE = RoundedCornerShape(14.dp)
+private val COMPOSER_FILE_TILE_WIDTH = 220.dp
 private val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp", "gif", "heic", "heif", "bmp")
 
 public fun isChatImageAttachment(part: MessagePart.Attachment): Boolean {
@@ -137,7 +131,7 @@ private fun attachmentFileExtension(mimeType: String, source: String): String {
 
 /**
  * Shared attachment renderer supporting both horizontal composer filmstrip ([onRemove] != null)
- * and adaptive 1/2/grid gallery + file cards inside message bubbles ([onRemove] == null).
+ * with per-item upload spinners/retry badges and adaptive gallery + file cards inside bubbles.
  */
 @Composable
 public fun ChatAttachmentFilmstrip(
@@ -148,125 +142,61 @@ public fun ChatAttachmentFilmstrip(
     onOpen: ((String) -> Unit)? = null,
     uploading: Boolean = false,
     pendingIds: Set<String> = emptySet(),
+    uploadStates: Map<String, ChatAttachmentUploadState> = emptyMap(),
+    onRetryUpload: ((String) -> Unit)? = null,
 ) {
     if (attachments.isEmpty()) return
     if (onRemove == null) {
-        val imageCount = attachments.count { isChatImageAttachment(it) || it.id in pendingIds }
-        val galleryTileSize = when (imageCount) {
-            1 -> GALLERY_SINGLE_SIZE
-            2 -> GALLERY_DOUBLE_SIZE
-            else -> GALLERY_GRID_SIZE
-        }
-        val rows = buildList {
-            var current = mutableListOf<MessagePart.Attachment>()
-            var currentWidth = 0.dp
-            attachments.forEach { part ->
-                val isTile = isChatImageAttachment(part) || part.id in pendingIds
-                val itemWidth = if (isTile) galleryTileSize else FILE_TILE_WIDTH
-                val nextWidth = if (current.isEmpty()) itemWidth else currentWidth + ATTACHMENT_GAP + itemWidth
-                if (current.isNotEmpty() && nextWidth > MAX_ROW_WIDTH) {
-                    add(current.toList())
-                    current = mutableListOf(part)
-                    currentWidth = itemWidth
-                } else {
-                    current.add(part)
-                    currentWidth = nextWidth
-                }
-            }
-            if (current.isNotEmpty()) add(current.toList())
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(ATTACHMENT_GAP)) {
-            rows.forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(ATTACHMENT_GAP)) {
-                    rowItems.forEach { part ->
-                        when {
-                            isChatImageAttachment(part) ->
-                                FilmstripImageTile(part, theme, strings, onOpen, galleryTileSize, uploading)
-                            part.id in pendingIds ->
-                                FilmstripPendingTile(theme, galleryTileSize) { onOpen?.invoke(part.id) }
-                            else ->
-                                FilmstripFileTile(part, theme, strings, onOpen)
-                        }
-                    }
-                }
-            }
-        }
+        BubbleAttachmentGallery(
+            attachments = attachments,
+            theme = theme,
+            strings = strings,
+            onOpen = onOpen,
+            uploading = uploading,
+            pendingIds = pendingIds,
+        )
         return
     }
     LazyRow(
-        modifier = Modifier.fillMaxWidth().height(80.dp),
-        contentPadding = PaddingValues(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        modifier = Modifier.fillMaxWidth().height(76.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(attachments, key = { it.id }) { part ->
-            val isImage = isChatImageAttachment(part)
-            val cardWidth = if (isImage) STRIP_THUMB_SIZE else FILE_TILE_WIDTH
-            Box(modifier = Modifier.size(width = cardWidth + 10.dp, height = STRIP_THUMB_SIZE + 8.dp)) {
-                Box(modifier = Modifier.align(Alignment.BottomStart)) {
-                    if (isImage) {
-                        FilmstripImageTile(part, theme, strings, onOpen, STRIP_THUMB_SIZE, uploading)
-                    } else {
-                        FilmstripFileTile(part, theme, strings, onOpen)
-                    }
-                }
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).size(36.dp).clip(CircleShape)
-                        .clickable(onClickLabel = "remove attachment") { onRemove(part.id) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier.size(24.dp).clip(CircleShape)
-                            .background(Color(0xCC17201D))
-                            .border(1.5.dp, Color(theme.composerColor), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CloseCrossMark(color = Color.White, modifier = Modifier.size(12.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilmstripImageTile(
-    part: MessagePart.Attachment,
-    theme: ChatTheme,
-    strings: ChatStrings,
-    onOpen: ((String) -> Unit)?,
-    tileSize: Dp,
-    uploading: Boolean,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    val source = resolveChatAttachmentImageSource(part)
-    val hasImage = source.isNotBlank()
-    Box(
-        modifier = Modifier
-            .size(tileSize)
-            .clip(shape)
-            .background(Color(theme.surfaceMutedColor))
-            .border(1.dp, Color(theme.borderColor), shape)
-            .clickable(enabled = onOpen != null && !uploading && hasImage) { onOpen?.invoke(part.id) },
-    ) {
-        if (hasImage) {
-            Image(
-                painter = rememberAsyncImagePainter(source),
-                contentDescription = chatAttachmentDisplayName(part, strings.attachmentFallbackName),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (uploading || !hasImage) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .background(if (hasImage) Color(0x66000000) else Color(theme.surfaceMutedColor)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (uploading) "…" else strings.loading,
-                    fontSize = 11.sp,
-                    color = if (hasImage) Color.White else Color(theme.placeholderColor),
+            val state = uploadStates[part.id]
+            val itemUploading = uploading || state?.stage == ChatAttachmentUploadStage.UPLOADING
+            val itemFailed = state?.stage == ChatAttachmentUploadStage.FAILED
+            if (isChatImageAttachment(part)) {
+                ComposerImageTile(
+                    part = part,
+                    theme = theme,
+                    strings = strings,
+                    uploading = itemUploading,
+                    failed = itemFailed,
+                    onRemove = { onRemove(part.id) },
+                    onTap = {
+                        when {
+                            itemFailed && onRetryUpload != null -> onRetryUpload(part.id)
+                            !itemUploading && onOpen != null -> onOpen(part.id)
+                        }
+                    },
+                )
+            } else {
+                ComposerFileCard(
+                    part = part,
+                    theme = theme,
+                    strings = strings,
+                    uploading = itemUploading,
+                    failed = itemFailed,
+                    errorMessage = state?.errorMessage,
+                    onRemove = { onRemove(part.id) },
+                    onTap = {
+                        when {
+                            itemFailed && onRetryUpload != null -> onRetryUpload(part.id)
+                            !itemUploading && onOpen != null -> onOpen(part.id)
+                        }
+                    },
                 )
             }
         }
@@ -274,75 +204,158 @@ private fun FilmstripImageTile(
 }
 
 @Composable
-private fun FilmstripPendingTile(
-    theme: ChatTheme,
-    tileSize: Dp,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier.size(tileSize).clip(shape)
-            .background(Color(theme.surfaceMutedColor))
-            .border(1.dp, Color(theme.borderColor), shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("…", fontSize = 14.sp, color = Color(theme.placeholderColor))
-    }
-}
-
-@Composable
-private fun FilmstripFileTile(
+private fun ComposerImageTile(
     part: MessagePart.Attachment,
     theme: ChatTheme,
     strings: ChatStrings,
-    onOpen: ((String) -> Unit)?,
+    uploading: Boolean,
+    failed: Boolean,
+    onRemove: () -> Unit,
+    onTap: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    val ext = chatAttachmentExtensionLabel(part, strings.attachmentFallbackName)
-    val sizeLabel = formatFileSize(part.sizeBytes)
-    Row(
+    val source = resolveChatAttachmentImageSource(part)
+    val hasImage = source.isNotBlank()
+    val displayName = chatAttachmentDisplayName(part, strings.attachmentFallbackName)
+    Box(
         modifier = Modifier
-            .size(width = FILE_TILE_WIDTH, height = STRIP_THUMB_SIZE)
-            .clip(shape)
-            .background(Color(theme.composerColor))
-            .border(1.dp, Color(theme.borderColor), shape)
-            .clickable(enabled = onOpen != null) { onOpen?.invoke(part.id) }
-            .padding(horizontal = 11.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(38.dp)
-                .background(Color(theme.surfaceMutedColor), RoundedCornerShape(7.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(ext.take(4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(theme.inkSoftColor))
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = chatAttachmentDisplayName(part, strings.attachmentFallbackName),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(theme.incomingTextColor),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            .size(STRIP_TILE_HEIGHT)
+            .clip(STRIP_TILE_SHAPE)
+            .background(Color(theme.surfaceMutedColor))
+            .border(
+                width = if (failed) 1.dp else 0.5.dp,
+                color = if (failed) Color(theme.errorColor) else Color(theme.borderColor).copy(alpha = 0.65f),
+                shape = STRIP_TILE_SHAPE,
             )
-            if (sizeLabel.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(sizeLabel, fontSize = 10.sp, color = Color(theme.placeholderColor), maxLines = 1)
+            .clickable(onClick = onTap)
+            .semantics {
+                contentDescription = when {
+                    uploading -> "$displayName，上传中"
+                    failed -> "$displayName，上传失败，点击重试"
+                    else -> displayName
+                }
+            },
+    ) {
+        if (hasImage) {
+            Image(
+                painter = rememberAsyncImagePainter(source),
+                contentDescription = displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        when {
+            uploading || !hasImage -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (hasImage) Color(0x66000000) else Color(theme.surfaceMutedColor)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChatAttachmentUploadSpinner(
+                        color = if (hasImage) Color.White else Color(theme.placeholderColor),
+                        size = 24.dp,
+                    )
+                }
+            }
+            failed -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x8A000000)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Color(theme.errorColor)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
             }
         }
+        ChatAttachmentCloseButton(
+            circleColor = Color(0x9E262B33),
+            onClick = onRemove,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
     }
 }
 
 @Composable
-private fun CloseCrossMark(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = 2.dp.toPx()
-        drawLine(color, Offset(w * 0.2f, h * 0.2f), Offset(w * 0.8f, h * 0.8f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.8f, h * 0.2f), Offset(w * 0.2f, h * 0.8f), stroke, StrokeCap.Round)
+private fun ComposerFileCard(
+    part: MessagePart.Attachment,
+    theme: ChatTheme,
+    strings: ChatStrings,
+    uploading: Boolean,
+    failed: Boolean,
+    errorMessage: String?,
+    onRemove: () -> Unit,
+    onTap: () -> Unit,
+) {
+    val ext = chatAttachmentExtensionLabel(part, strings.attachmentFallbackName)
+    val extLower = ext.lowercase().takeUnless { it == "file" }.orEmpty()
+    val sizeLabel = formatFileSize(part.sizeBytes)
+    val metaText = when {
+        uploading -> "上传中…"
+        failed -> errorMessage?.takeIf { it.isNotBlank() } ?: "上传失败 · 点击重试"
+        else -> listOf(extLower, sizeLabel).filter { it.isNotBlank() }.joinToString("  ")
+            .ifBlank { ext.lowercase() }
+    }
+    val cardBg = if (theme.isDarkTheme) Color(theme.surfaceMutedColor) else Color(0xFFF2F3F5)
+    val closeBg = if (theme.isDarkTheme) Color(0xFF4B5563) else Color(0xFFB8BDC7)
+    Box(
+        modifier = Modifier
+            .size(width = COMPOSER_FILE_TILE_WIDTH, height = STRIP_TILE_HEIGHT)
+            .clip(STRIP_TILE_SHAPE)
+            .background(cardBg, STRIP_TILE_SHAPE)
+            .border(
+                width = if (failed) 1.dp else 0.5.dp,
+                color = if (failed) Color(theme.errorColor) else Color(theme.borderColor).copy(alpha = 0.55f),
+                shape = STRIP_TILE_SHAPE,
+            )
+            .clickable(onClick = onTap),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 30.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChatFileTypeBadge(
+                extension = ext,
+                uploading = uploading,
+                failed = failed,
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = chatAttachmentDisplayName(part, strings.attachmentFallbackName),
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(theme.incomingTextColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = metaText,
+                    fontSize = 11.5.sp,
+                    color = Color(if (failed) theme.errorColor else theme.placeholderColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        ChatAttachmentCloseButton(
+            circleColor = closeBg,
+            onClick = onRemove,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp),
+        )
     }
 }

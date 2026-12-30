@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
@@ -41,10 +43,8 @@ internal fun ChatMessageListItem(
     resolverAvailable: Boolean,
     reserveSenderNameSpace: Boolean,
     animateEntrance: Boolean = false,
+    onEntranceConsumed: ((String) -> Unit)? = null,
 ) {
-    // Date-separator resolution does calendar/timezone math; deriving it runs on every
-    // (re)composition of a visible row. Key it on the fields that actually affect the answer so
-    // large config/theme snapshots are not compared field-by-field for every item.
     val dateLabel = remember(
         previous?.createdAt,
         rawMessage.createdAt,
@@ -82,76 +82,27 @@ internal fun ChatMessageListItem(
             groupingWindowMillis = config.groupingWindowMillis,
         )
     }
-    val customRenderer = rendererRegistry.rendererFor(rawMessage)
-    if (customRenderer != null) {
-        val message = resolveListMessage(
-            rawMessage = rawMessage,
-            userResolution = userResolution,
-            userCache = userCache,
-            latestResolver = latestResolver,
-            resolverAvailable = resolverAvailable,
-        )
-        val rendererContent: @Composable () -> Unit = {
-            val messageTap = callbacks.onMessageClick?.let { handler -> { handler(message) } }
-            customRenderer.Render(
-                message,
-                group,
-                theme,
-                Modifier.chatMessageGestures(
-                    message = message,
-                    callbacks = callbacks,
-                    onTap = messageTap,
-                ),
-            )
-        }
-        ChatMessageListItemBody(
-            messageId = rawMessage.id,
-            dateLabel = dateLabel,
-            messageCreatedAt = rawMessage.createdAt,
-            theme = theme,
-            slots = slots,
-            animateEntrance = animateEntrance,
-            content = {
-                if (slots.messageRowContent != null) {
-                    slots.messageRowContent.invoke(message, group, rendererContent)
-                } else {
-                    ChatMessageRow(
-                        message = message,
-                        groupStatus = group,
-                        controller = controller,
-                        theme = theme,
-                        strings = strings,
-                        config = config,
-                        slots = slots,
-                        callbacks = callbacks,
-                        mediaRuntime = mediaRuntime,
-                        content = rendererContent,
-                        reserveSenderNameSpace = reserveSenderNameSpace,
-                    )
-                }
-            },
-        )
-        return
-    }
 
+    val agentProcess = slots.agentProcess
+    val agentGroup = agentProcess?.groupForMessage?.invoke(rawMessage)
+    val agentRecord = if (agentGroup == null) agentProcess?.recordForMessage?.invoke(rawMessage) else null
+    val customRenderer = if (agentGroup == null && agentRecord == null) {
+        rendererRegistry.rendererFor(rawMessage)
+    } else {
+        null
+    }
     val builders = slots.message.builders
-    val systemNotice = rawMessage.systemNoticeOrNull
-    if (systemNotice != null) {
-        if (builders.systemMessageBuilder == null && slots.systemMessageContent == null) return
-        ChatMessageListItemBody(
-            messageId = rawMessage.id,
-            dateLabel = dateLabel,
-            messageCreatedAt = rawMessage.createdAt,
-            theme = theme,
-            slots = slots,
-            animateEntrance = animateEntrance,
-            content = {
-                when {
-                    builders.systemMessageBuilder != null -> builders.systemMessageBuilder.invoke(rawMessage, systemNotice)
-                    slots.systemMessageContent != null -> slots.systemMessageContent.invoke(rawMessage, systemNotice)
-                }
-            },
-        )
+    val systemNotice = if (agentGroup == null && agentRecord == null && customRenderer == null) {
+        rawMessage.systemNoticeOrNull
+    } else {
+        null
+    }
+    if (systemNotice != null &&
+        builders.systemMessageBuilder == null &&
+        slots.systemMessageContent == null &&
+        slots.messageRowContent == null &&
+        slots.messageContent == null
+    ) {
         return
     }
 
@@ -163,17 +114,51 @@ internal fun ChatMessageListItem(
         resolverAvailable = resolverAvailable,
     )
 
-    ChatMessageListItemBody(
-        messageId = rawMessage.id,
-        dateLabel = dateLabel,
-        messageCreatedAt = rawMessage.createdAt,
-        theme = theme,
-        slots = slots,
-        animateEntrance = animateEntrance,
-        content = {
-            if (slots.messageContent != null) {
-                slots.messageContent.invoke(message, group)
-            } else {
+    val defaultRow: @Composable () -> Unit = {
+        when {
+            agentProcess != null && (agentGroup != null || agentRecord != null) -> {
+                ChatAgentProcessRow(
+                    message = message,
+                    group = agentGroup,
+                    record = agentRecord,
+                    binding = agentProcess,
+                    chatTheme = theme,
+                )
+            }
+            customRenderer != null -> {
+                val messageTap = callbacks.onMessageClick?.let { handler -> { handler(message) } }
+                ChatMessageRow(
+                    message = message,
+                    groupStatus = group,
+                    controller = controller,
+                    theme = theme,
+                    strings = strings,
+                    config = config,
+                    slots = slots,
+                    callbacks = callbacks,
+                    mediaRuntime = mediaRuntime,
+                    content = {
+                        customRenderer.Render(
+                            message,
+                            group,
+                            theme,
+                            Modifier.chatMessageGestures(
+                                message = message,
+                                callbacks = callbacks,
+                                onTap = messageTap,
+                            ),
+                        )
+                    },
+                    reserveSenderNameSpace = reserveSenderNameSpace,
+                )
+            }
+            systemNotice != null -> {
+                when {
+                    builders.systemMessageBuilder != null -> builders.systemMessageBuilder.invoke(rawMessage, systemNotice)
+                    slots.systemMessageContent != null -> slots.systemMessageContent.invoke(rawMessage, systemNotice)
+                }
+            }
+            else -> {
                 DefaultChatMessageRow(
                     message = message,
                     groupStatus = group,
@@ -188,6 +173,23 @@ internal fun ChatMessageListItem(
                     reserveSenderNameSpace = reserveSenderNameSpace,
                 )
             }
+        }
+    }
+
+    ChatMessageListItemBody(
+        messageId = rawMessage.id,
+        dateLabel = dateLabel,
+        messageCreatedAt = rawMessage.createdAt,
+        theme = theme,
+        slots = slots,
+        animateEntrance = animateEntrance,
+        onEntranceConsumed = onEntranceConsumed,
+        content = {
+            when {
+                slots.messageRowContent != null -> slots.messageRowContent.invoke(message, group, defaultRow)
+                slots.messageContent != null -> slots.messageContent.invoke(message, group)
+                else -> defaultRow()
+            }
         },
     )
 }
@@ -200,12 +202,14 @@ private fun ChatMessageListItemBody(
     theme: ChatTheme,
     slots: ChatSlots,
     animateEntrance: Boolean = false,
+    onEntranceConsumed: ((String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val entrance = remember(messageId) { Animatable(if (animateEntrance) 0f else 1f) }
     LaunchedEffect(messageId, animateEntrance) {
         if (animateEntrance && entrance.value < 1f) {
             entrance.animateTo(1f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f))
+            onEntranceConsumed?.invoke(messageId)
         }
     }
     val animModifier = if (animateEntrance) {
@@ -265,7 +269,8 @@ internal fun rememberNewTailEntranceIds(
     conversationKey: String,
     messages: List<ChatMessage>,
     initialRevealReady: Boolean,
-): Set<String> {
+    allowAnimate: Boolean = true,
+): MutableSet<String> {
     val knownMessageIds = remember(controller, conversationKey) { HashSet<String>() }
     val animatedNewIds = remember(controller, conversationKey) { HashSet<String>() }
     val seeded = remember(controller, conversationKey) { booleanArrayOf(false) }
@@ -275,7 +280,7 @@ internal fun rememberNewTailEntranceIds(
             seeded[0] = true
         } else {
             val tail = messages.lastOrNull()
-            if (tail != null && tail.id !in knownMessageIds) {
+            if (allowAnimate && tail != null && tail.id !in knownMessageIds) {
                 animatedNewIds.add(tail.id)
             }
             knownMessageIds.addAll(messages.map { it.id })

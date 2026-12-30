@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
@@ -16,6 +18,10 @@ import com.tencent.kuiklybase.chat.compose.core.MessagePart
  * location parts render empty unless the host injects the corresponding builder (or uses
  * [ChatDefaultMessageBuilders]).
  */
+@Deprecated(
+    message = "Prefer ChatSlots.messageRowContent (plus textPartContent / attachmentContent / systemMessageContent) for unified message customization.",
+    level = DeprecationLevel.WARNING,
+)
 public data class ChatMessageBuilders(
     val textMessageBuilder: (
         @Composable (
@@ -118,6 +124,7 @@ internal fun attachmentBuilderKind(mimeType: String): ChatAttachmentBuilderKind 
     else -> ChatAttachmentBuilderKind.FILE
 }
 
+@Suppress("DEPRECATION")
 internal fun hasRenderablePart(part: MessagePart, slots: ChatSlots): Boolean {
     val builders = slots.message.builders
     return when (part) {

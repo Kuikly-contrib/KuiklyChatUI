@@ -315,7 +315,7 @@ internal fun ChatMessageSelectionHost(
                 topSafeInsetDp = config.topContentPaddingDp,
                 enableLiquidGlass = config.enableLiquidGlass,
                 copyLabel = strings.copy,
-                selectTextLabel = strings.selectText,
+                selectTextLabel = if (config.textSelectionMode == ChatTextSelectionMode.DISABLED) "" else strings.selectText,
                 extraActions = customActions,
                 onDismiss = { actionMenuVisible = false },
                 onHidden = { if (!actionMenuVisible) actionTarget = null },
@@ -326,6 +326,7 @@ internal fun ChatMessageSelectionHost(
                 onSelectText = { target ->
                     actionMenuVisible = false
                     actionTarget = null
+                    if (config.textSelectionMode == ChatTextSelectionMode.DISABLED) return@ChatMessageActionMenuOverlay
                     val blocks = splitMessageSelectionBlocks(target.message)
                     if (shouldUseBlockPickerSheet(config.textSelectionMode, target.text, blocks)) {
                         blockPickerTarget = target

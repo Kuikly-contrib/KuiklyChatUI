@@ -88,10 +88,11 @@ internal val CHAT_MARKDOWN_DIMENS: MarkdownDimens = markdownDimens(
 )
 
 internal val CHAT_MARKDOWN_PADDING: MarkdownPadding = markdownPadding(
-    block = 3.dp,
-    listItemBottom = 4.dp,
-    codeBlock = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-    blockQuote = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 4.dp),
+    block = 10.dp,
+    list = 0.dp,
+    listItemBottom = 8.dp,
+    codeBlock = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    blockQuote = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
     blockQuoteText = PaddingValues(vertical = 4.dp),
     blockQuoteBar = PaddingValues.Absolute(left = 0.dp, top = 0.dp, right = 0.dp, bottom = 0.dp),
     paragraphVerPadding = PaddingValues(vertical = 6.dp),
@@ -202,17 +203,17 @@ internal fun chatMarkdownStyle(
     val body = TextStyle(
         color = textColor,
         fontSize = bodyFontSize.sp,
-        lineHeight = (bodyFontSize + 7f).sp,
+        lineHeight = (bodyFontSize * 1.75f).sp,
     )
     val code = body.copy(
         fontFamily = FontFamily.Monospace,
         fontSize = (bodyFontSize - 1f).sp,
-        lineHeight = (bodyFontSize + 5f).sp,
+        lineHeight = (bodyFontSize * 1.5f).sp,
     )
     fun heading(scale: Float, weight: FontWeight) = body.copy(
         fontSize = (bodyFontSize * scale).sp,
         fontWeight = weight,
-        lineHeight = (bodyFontSize * scale + 6f).sp,
+        lineHeight = (bodyFontSize * scale + 10f).sp,
     )
     return ChatMarkdownStyle(
         colors = DefaultMarkdownColors(

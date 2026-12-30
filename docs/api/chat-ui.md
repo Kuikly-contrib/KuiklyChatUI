@@ -1,14 +1,14 @@
 ---
-last_updated: 2026-12-23
+last_updated: 2026-12-29
 status: active
 owner: @kuikly-chat-team
 ---
 
 # KuiklyChat UI — API Reference
 
-> This reference covers the Kotlin SDK's current entry points. The base version `1.4.0` comes from `gradle.properties` (`MAVEN_VERSION`) and does not imply a binary ABI guarantee.
+> This reference covers the Kotlin SDK's current entry points. The base version `1.5.0` comes from `gradle.properties` (`MAVEN_VERSION`) and does not imply a binary ABI guarantee.
 >
-> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.4.0-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.4.0-2.1.21`. HarmonyOS uses `1.4.0-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
+> Coordinates: `com.tencent.kuiklybase:kuiklychat-compose:1.5.0-2.1.21` and `com.tencent.kuiklybase:kuiklychat-compat:1.5.0-2.1.21`. HarmonyOS uses `1.5.0-2.0.21-KBA-010`. Artifacts are uploaded to `kuikly-open` and resolved by hosts from `https://mirrors.tencent.com/nexus/repository/maven-tencent/`.
 
 ## Table of Contents
 
@@ -24,7 +24,8 @@ owner: @kuikly-chat-team
   - [ChatWelcomeState](#chatwelcomestate)
 - [Kuikly Compose DSL](#kuikly-compose-dsl)
   - [ChatScreen](#chatscreen)
-  - [Message Model & Builders](#message-model-9-variants--builders-dispatch)
+  - [Message Overrides, Agent Process Binding & Attachment Picker](#message-overrides-agent-process-binding--attachment-picker-recommended-pattern)
+  - [Legacy Compatibility: Message Model & Builders](#legacy-compatibility-message-model-9-variants--builders-dispatch-deprecated)
   - [Compose IM](#compose-im)
   - [ChatAgentComposer](#chatagentcomposer)
   - [ChatLiquidGlass](#chatliquidglass)
@@ -257,7 +258,7 @@ Compose entry bound to the same `ChatController`. Two overloads exist: one witho
 | `callbacks` | argument | `ChatCallbacks` | no | Default `ChatCallbacks.Empty`. |
 | `mediaConfig` | argument | `ChatMediaConfig` | no | Default `ChatMediaConfig.Default`. |
 | `textRenderConfig` | argument | `ChatTextRenderConfig` | no | Default `ChatTextRenderConfig.Default`. |
-| `rendererRegistry` | argument | `MessageRendererRegistry` | no | Default `defaultChatRendererRegistry()`. |
+| `rendererRegistry` | argument | `MessageRendererRegistry` | no | Deprecated compatibility fallback; prefer `ChatSlots.messageRowContent` and `ChatSlots.agentProcess`. |
 | `listState` | argument | `LazyListState` | no | Defaults to a list state remembered for this controller. |
 | `conversationKey` | argument | `String` | no | Identity of the displayed room. Default empty string. |
 | `isLoadingInitial` / `loadingEarlier` | argument | `Boolean` | no | Host-provided loading flags. Both default to `false`. |
@@ -273,7 +274,51 @@ ChatScreen(
 
 `ChatScreenConfig` controls sender names, avatars, grouped/time/status chrome, date separators, grouping windows, composer style (`STANDARD`, `FLOATING_CAPSULE`, `AGENT_CARD`), liquid glass (`enableLiquidGlass`), external Agent run state (`isExternalGenerating`, `composerAllowSubmit`, generating/sending placeholders), bubble width ratio, and composer bottom inset. `ChatSlots` controls list, composer (`composerHeaderContent`, `composerAboveContent`, `composerToolbarLeadingContent`, `composerToolbarTrailingContent`, `pendingAttachmentsContent`, `errorBannerContent`), and message-content slots. `ChatCallbacks` additionally exposes `onStopGeneration` and `onComposerTopChanged` for Agent sessions and floating overlays.
 
-### Message Model (9 Variants) & Builders Dispatch
+### Message Overrides, Agent Process Binding & Attachment Picker (Recommended Pattern)
+
+`kuiklychat-compose` standardizes message customization on a single primary pattern:
+
+1. **Row override & wrapper (`ChatSlots.messageRowContent`)**: receives `(message, groupStatus, defaultRow)`. Calling `defaultRow()` renders the complete default row (native `agentProcess` section, system notice, or full `ChatMessageRow` bubble). Custom bubbles inside `messageRowContent` can read `LocalChatMessageSelection.current` (`ChatMessageSelectionController`) together with `ChatSelectableMessage` to reuse the SDK's built-in finger-anchored action menu and block text selection sheet.
+2. **Text-part override (`ChatSlots.textPartContent`)**: overrides Markdown/text rendering inside the default bubble without replacing row chrome.
+3. **First-class Agent process binding (`ChatSlots.agentProcess` / `ChatAgentProcessBinding`)**: binds `groupForMessage` (`AgentDisplayGroup?`) and `recordForMessage` (`AgentCardRecord?`) directly to `ChatScreen` / `ChatMessageList` with dedicated `LazyColumn` content types (`"agent_process_group"` / `"agent_process_record"`).
+
+**`ChatAgentProcessBinding` Parameters** (`com.tencent.kuiklybase.chat.compose.ui`)
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `groupForMessage` | `(ChatMessage) -> AgentDisplayGroup?` | `{ null }` | Resolves an Agent process group for a message row. |
+| `recordForMessage` | `(ChatMessage) -> AgentCardRecord?` | `{ null }` | Resolves a standalone process record (`AgentSessionCard`) when no group matched. |
+| `foldStateProvider` | `() -> AgentRunFoldState` | `{ AgentRunFoldState() }` | Supplies fold/expand state (read lazily inside `derivedStateOf`). |
+| `timelineStateProvider` | `() -> AgentCardTimelineState` | `{ AgentCardTimelineState() }` | Supplies per-card disclosure/body/JSON tree expansion state. |
+| `onToggleGroup` | `(groupId: String, currentlyExpanded: Boolean) -> Unit` | `{ _, _ -> }` | Called when the user taps a process group header. |
+| `onCardAction` | `(AgentCardAction) -> Unit` | `{}` | Handles disclosure, body, JSON node, and full-record fetch actions. |
+| `theme` | `AgentCardTheme?` | `null` | Defaults to `AgentCardTheme.fromChatTheme(chatTheme)` when omitted. |
+| `strings` | `AgentStrings` | `AgentStrings.Default` | Localized labels for process headers and cards. |
+| `compactStyle` | `Boolean` | `true` | Uses `AgentCompactRunProcessGroupSection` when `true`, `AgentRunProcessGroupSection` when `false`. |
+| `showDuration` | `Boolean` | `true` | Controls elapsed-time display in compact headers. |
+| `expandWhileActive` | `Boolean` | `false` | Keeps active or uncollapsed intermediate process groups expanded by default. |
+| `maxExpandedHeightDp` | `Float?` | `null` | Optional bounded height for non-compact `AgentRunProcessGroupSection`. |
+| `activityIcon` | `(@Composable (AgentProcessActivity, Color, Boolean) -> Unit)?` | `null` | Optional icon override for compact process headers and rows. |
+| `headerContent` | `(@Composable (ChatMessage, AgentDisplayGroup) -> Unit)?` | `null` | Optional slot rendered immediately above a process group (e.g. team author header). |
+| `recordHeaderContent` | `(@Composable (ChatMessage, AgentCardRecord) -> Unit)?` | `null` | Optional slot rendered above a standalone process record card. |
+
+4. **Built-in attachment picker (`ChatAttachmentPicker`)**: UI-only hosts use `kuiklychat-compose` directly without depending on `kuiklychat-ai`:
+
+| Symbol | Package / SourceSet | Description |
+|--------|---------------------|-------------|
+| `ChatAttachmentSource` / `ChatAttachmentKind` | `compose.ui` (`commonMain`) | Capture sources (`PHOTO_LIBRARY`, `CAMERA`, `FILE`) and categories (`IMAGE`, `FILE`, `AUDIO`). |
+| `ChatPickedAttachment` | `compose.ui` (`commonMain`) | Platform-neutral picked payload with `.toMessageAttachment(): MessagePart.Attachment`. |
+| `ChatAttachmentPicker` | `compose.ui` (`commonMain`) | Host picker contract (`supportedSources`, `pick(source, maxCount)`). |
+| `ChatAttachmentPickerRegistry` | `compose.ui` (`commonMain`) | Process-local registry (`current`, `install`, `clear`) used by Android Activity hosts. |
+| `ChatAttachmentPickerModule` | `compose.ui` (`commonMain`) | Kuikly Module bridge (`"KRChatAttachmentPickerModule"`) matching `KuiklyChatIOS` and `KuiklyChatOhos`. |
+| `chatAttachmentPickerExternalModules()` | `compose.ui` (`commonMain`) | Module map merged in `Pager.createExternalModules()` on iOS / HarmonyOS. |
+| `resolveChatAttachmentPicker(pager)` | `compose.ui` (`commonMain`) | Resolves `ChatAttachmentPickerRegistry.current`, falling back to `createChatAttachmentPicker(pager)`. |
+| `ChatCallbacks.withAttachmentPicker(picker, maxCount)` | `compose.ui` (`commonMain`) | Wires `attachmentCommandTiles` and `pickAttachmentsFromCommand` in one call. |
+| `AndroidChatAttachmentPickerRegistry` | `compose.platform.android` (`androidMain`) | Ready-to-use Android photo/camera/document picker (`install(activity, wrapper?)`, `dispatchActivityResult`, `dispatchPermissionResult`, `clear`). |
+
+### Legacy Compatibility: Message Model (9 Variants) & Builders Dispatch (Deprecated)
+
+> **Deprecated for new integrations**: `ChatSlots.messageContent`, `ChatSlots.message.builders` (`ChatMessageBuilders` / `ChatDefaultMessageBuilders`), and `MessageRendererRegistry` remain compiling for compatibility with existing hosts and IM demos, and are annotated `@Deprecated(level = DeprecationLevel.WARNING)`. New integrations should use `ChatSlots.messageRowContent`, `ChatSlots.agentProcess`, and `ChatSlots.textPartContent`.
 
 Following Flyer Chat (`flutter_chat_core` + `flutter_chat_ui`), `kuiklychat-core` defines 9 canonical message variants (`ChatMessageVariant`, derived via `ChatMessage.messageVariant()`), while `kuiklychat-compose` provides the shared chat shell (`ChatScreen`, `ChatMessageList`, `ChatMessageRow`, `ChatComposer`) and dispatches message body rendering by type through `ChatSlots.message.builders` (`ChatMessageBuilders`):
 
@@ -419,7 +464,7 @@ The host-facing entries above share `ChatController`. Other public groups are:
 
 - Conversation storage: `ChatConversationStore`, `MemoryChatConversationStore`, `ChatConversationSummary`, `ChatConversationDirectory`, `ChatConversationHost`, plus `ChatController.showConversation()` / `regenerateReply()`.
 - Kuikly DSL session and channel helpers: `sessionChatMessage()`, `ChatMessageHelper`, `ChatWelcomeStateConfig`, `ChatSuggestionBar()`, `ChatChannelList()`, `ChatChannelHeader()`, `ChatChannelMemberList()`, and the channel config/slot/theme types.
-- Compose extension points: `ChatSlots`, `ChatCallbacks`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `MessageRendererRegistry`, `defaultChatRendererRegistry()`, `ChatBottomSheet`, and media/cache helpers.
+- Compose extension points: `ChatSlots` (`messageRowContent`, `agentProcess`, `textPartContent`), `ChatAgentProcessBinding`, `ChatAttachmentPicker`, `ChatAttachmentPickerModule`, `ChatAttachmentPickerRegistry`, `resolveChatAttachmentPicker`, `ChatCallbacks.withAttachmentPicker`, `LocalChatMessageSelection`, `ChatScreenConfig`, `ChatUserResolutionConfig`, `ChatBottomSheet`, and media/cache helpers. Deprecated compatibility: `MessageRendererRegistry`, `defaultChatRendererRegistry()`, `ChatMessageBuilders`, `ChatDefaultMessageBuilders`.
 - Agent components (`compose.agent`): `AgentRunTimelineGrouper`, `AgentCardTimelineStateReducer`, `AgentStrings`, `AgentSessionCard`, `AgentRunProcessGroupSection`, `AgentInteractionCard`, `AgentInteractionDock`, `AgentCommandPaletteSheet`, `AgentContextUsage`.
 - KuiklyAI provider layer: `LlmProvider`, `LlmTransport`, `SseDecoder`, `LlmChatMessage`. `LlmChatController` / `rememberLlmChatController()` are legacy convenience wrappers; the recommended UI state entry is `ChatController`.
 - Preview / Mock in `:kuiklychat-testing`: `ChatPreviewData` and `MockChatRepository`.

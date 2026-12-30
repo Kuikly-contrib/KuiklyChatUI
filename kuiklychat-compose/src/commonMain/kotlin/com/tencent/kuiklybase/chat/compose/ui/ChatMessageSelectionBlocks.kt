@@ -60,6 +60,7 @@ internal fun shouldUseBlockPickerSheet(
     ChatTextSelectionMode.NATIVE_HANDLE -> false
     ChatTextSelectionMode.BLOCK_PICKER_SHEET -> true
     ChatTextSelectionMode.AUTO -> text.length >= AUTO_BLOCK_PICKER_CHAR_THRESHOLD || blocks.size >= 2
+    ChatTextSelectionMode.DISABLED -> false
 }
 
 internal fun splitMessageSelectionBlocks(message: ChatMessage): List<ChatTextSelectionBlock> {

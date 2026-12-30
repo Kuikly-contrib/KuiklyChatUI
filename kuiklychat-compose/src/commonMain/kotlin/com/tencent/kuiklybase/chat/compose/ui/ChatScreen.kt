@@ -1,3 +1,4 @@
+@file:Suppress("DEPRECATION")
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
@@ -13,15 +14,14 @@ import com.tencent.kuikly.compose.foundation.ExperimentalFoundationApi
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.gestures.scrollBy
 import com.tencent.kuikly.compose.foundation.layout.Box
-import com.tencent.kuikly.compose.foundation.layout.Column
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
-import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.lazy.LazyListState
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
 import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuikly.compose.ui.unit.dp
+import kotlin.math.abs
 import com.tencent.kuiklybase.chat.compose.core.ChatController
 import com.tencent.kuiklybase.chat.compose.core.ChatStrings
 import com.tencent.kuiklybase.chat.compose.core.ChatTextRenderConfig
@@ -235,7 +235,7 @@ private fun ChatScreenContent(
     val updateKeyboardHeight: (Float) -> Unit = { nextHeight ->
         val clamped = nextHeight.coerceAtLeast(0f)
         if (clamped > keyboardHeight && keyboardHeight <= 0.5f) {
-            wasNearBottomBeforeKeyboard = scrollState.isNearBottom(thresholdPx = 120)
+            wasNearBottomBeforeKeyboard = scrollState.isFollowingBottom || scrollState.isNearBottom(thresholdPx = 120)
         }
         keyboardHeight = clamped
     }
@@ -246,7 +246,7 @@ private fun ChatScreenContent(
         if (deltaDp > 0.5f) {
             withFrameNanos { }
             if (hadNearBottom) {
-                scrollLazyListToTrueBottom(scrollState.listState)
+                scrollState.runProgrammaticScroll { scrollLazyListToTrueBottom(scrollState.listState) }
             } else {
                 val deltaPx = with(density) { deltaDp.dp.toPx() }
                 if (deltaPx > 0f) {
@@ -277,100 +277,82 @@ private fun ChatScreenContent(
     )
     // Kuikly keyboardHeightChange reports layout units; use as dp directly (see KuiklyAiChatView).
     val keyboardPadding = keyboardHeight.dp
+    var overlayComposerHeightDp by remember(conversationKey) { mutableStateOf(0f) }
+    var previousOverlayComposerHeightDp by remember(conversationKey) { mutableStateOf(0f) }
+    LaunchedEffect(overlayComposerHeightDp, config.overlayComposer) {
+        val deltaDp = overlayComposerHeightDp - previousOverlayComposerHeightDp
+        val shouldFollow = scrollState.isFollowingBottom || scrollState.isNearBottom(thresholdPx = 120)
+        previousOverlayComposerHeightDp = overlayComposerHeightDp
+        if (config.overlayComposer && deltaDp > 0.5f && shouldFollow) {
+            withFrameNanos { }
+            scrollState.runProgrammaticScroll { scrollLazyListToTrueBottom(scrollState.listState) }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color(theme.backgroundColor))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = keyboardPadding),
-        ) {
-            ChatEffectHandler(
+        ChatEffectHandler(
+            controller = controller,
+            scrollState = scrollState,
+            theme = theme,
+            strings = strings,
+            slots = slots,
+            callbacks = effectiveCallbacks,
+        )
+        val renderMessageList: @Composable (Float) -> Unit = { bottomInsetDp ->
+            ChatMessageList(
                 controller = controller,
                 scrollState = scrollState,
                 theme = theme,
                 strings = strings,
+                config = config,
                 slots = slots,
-                callbacks = effectiveCallbacks
+                callbacks = effectiveCallbacks,
+                textRenderConfig = textRenderConfig,
+                mediaRuntime = mediaRuntime,
+                rendererRegistry = rendererRegistry,
+                userResolution = userResolution,
+                userCache = cache,
+                latestResolver = latestResolver,
+                resolverAvailable = resolverAvailable,
+                conversationKey = conversationKey,
+                isLoadingInitial = isLoadingInitial,
+                loadingEarlier = loadingEarlier,
+                bottomContentPaddingDp = bottomInsetDp,
+                onDismissKeyboard = dismissKeyboard,
+                modifier = Modifier.fillMaxSize(),
             )
-            Box(modifier = Modifier.weight(1f)) {
-                ChatMessageList(
-                    controller = controller,
-                    scrollState = scrollState,
-                    theme = theme,
-                    strings = strings,
-                    config = config,
-                    slots = slots,
-                    callbacks = effectiveCallbacks,
-                    textRenderConfig = textRenderConfig,
-                    mediaRuntime = mediaRuntime,
-                    rendererRegistry = rendererRegistry,
-                    userResolution = userResolution,
-                    userCache = cache,
-                    latestResolver = latestResolver,
-                    resolverAvailable = resolverAvailable,
-                    conversationKey = conversationKey,
-                    isLoadingInitial = isLoadingInitial,
-                    loadingEarlier = loadingEarlier,
-                    onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (config.showComposerTopFade) {
-                    ChatComposerTopFadeOverlay(
-                        backgroundColor = theme.backgroundColor,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-                if (slots.floatingOverlayContent != null) {
-                    Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-                        slots.floatingOverlayContent.invoke()
-                    }
-                }
-            }
-            when {
-                slots.composerContent != null -> {
-                    slots.composerContent.invoke(updateKeyboardHeight)
-                }
-                config.composerStyle == ChatComposerStyle.AGENT_CARD -> {
-                    ChatAgentComposer(
-                        controller = controller,
-                        theme = theme,
-                        strings = strings,
-                        config = config,
-                        slots = slots,
-                        callbacks = effectiveCallbacks,
-                        keyboardVisible = keyboardHeight > 0.5f,
-                        onKeyboardHeightChange = updateKeyboardHeight,
-                    )
-                }
-                config.composerStyle == ChatComposerStyle.FLOATING_CAPSULE -> {
-                    ChatFloatingComposer(
-                        controller = controller,
-                        theme = theme,
-                        strings = strings,
-                        config = config,
-                        slots = slots,
-                        callbacks = effectiveCallbacks,
-                        keyboardVisible = keyboardHeight > 0.5f,
-                        onKeyboardHeightChange = updateKeyboardHeight,
-                    )
-                }
-                else -> {
-                    ChatComposer(
-                        controller = controller,
-                        theme = theme,
-                        strings = strings,
-                        config = config,
-                        slots = slots,
-                        callbacks = effectiveCallbacks,
-                        onKeyboardHeightChange = updateKeyboardHeight,
-                    )
-                }
-            }
         }
+        val renderComposer: @Composable () -> Unit = {
+            ChatScreenComposerSlot(
+                controller = controller,
+                theme = theme,
+                strings = strings,
+                config = config,
+                slots = slots,
+                callbacks = effectiveCallbacks,
+                keyboardVisible = keyboardHeight > 0.5f,
+                onKeyboardHeightChange = updateKeyboardHeight,
+            )
+        }
+        ChatScreenBodyScaffold(
+            config = config,
+            theme = theme,
+            slots = slots,
+            keyboardPadding = keyboardPadding,
+            density = density.density,
+            overlayComposerHeightDp = overlayComposerHeightDp,
+            onOverlayComposerHeightChange = { heightDp ->
+                if (heightDp >= 0f && abs(heightDp - overlayComposerHeightDp) > 0.5f) {
+                    overlayComposerHeightDp = heightDp
+                }
+            },
+            renderMessageList = renderMessageList,
+            renderComposer = renderComposer,
+        )
         if (slots.topOverlayContent != null) {
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 slots.topOverlayContent.invoke()
@@ -392,5 +374,6 @@ private fun ChatScreenContent(
     }
 }
 
+@Deprecated("Use ChatSlots.messageRowContent instead.", level = DeprecationLevel.WARNING)
 public fun defaultChatRendererRegistry(): MessageRendererRegistry =
     MessageRendererRegistry.Empty.withFallback(unknownCustomRenderer())

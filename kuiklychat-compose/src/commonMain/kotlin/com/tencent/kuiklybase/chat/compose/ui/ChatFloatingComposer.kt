@@ -190,7 +190,7 @@ internal fun ChatFloatingComposer(
                 .background(cardSurface, cardShape)
                 .chatLiquidGlass(
                     style = LiquidGlassStyle.REGULAR,
-                    interactive = true,
+                    interactive = false,
                     enable = glassEnabled,
                 ),
         ) {

@@ -79,10 +79,15 @@ internal fun ScrollToBottomOverlay(
     unreadCount: Int,
     theme: ChatTheme,
     slots: ChatSlots,
+    onBeforeScrollToBottom: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val showScrollToBottom by remember(scrollState) {
-        derivedStateOf { !scrollState.isNearBottom(thresholdPx = 48) }
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val showThresholdPx = (24f * density).roundToInt()
+    val showScrollToBottom by remember(scrollState, showThresholdPx) {
+        derivedStateOf {
+            !scrollState.isProgrammaticScrolling && !scrollState.isNearBottom(thresholdPx = showThresholdPx)
+        }
     }
     val visible = showScrollToBottom && hasMessages
     val progress = remember(scrollState, conversationKey) { Animatable(0f) }
@@ -97,13 +102,13 @@ internal fun ScrollToBottomOverlay(
     }
     val currentProgress = progress.value
     if (!visible && currentProgress <= 0.01f) return
-    val onScrollDown = remember(scrollState, controller) {
+    val onScrollDown = remember(scrollState, controller, onBeforeScrollToBottom) {
         {
-            scrollState.scrollToBottom(force = true)
+            onBeforeScrollToBottom?.invoke()
+            scrollState.enableFollowAndScrollToBottom()
             controller.dispatch(ChatIntent.ClearUnread)
         }
     }
-    val density = LocalDensity.current.density.coerceAtLeast(1f)
     val travelPx = SCROLL_TO_BOTTOM_RISE_DP * density
     Box(
         modifier = modifier.graphicsLayer {

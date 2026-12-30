@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-23
+last_updated: 2026-12-29
 status: active
 owner: @kuikly-chat-team
 ---
@@ -8,9 +8,19 @@ owner: @kuikly-chat-team
 
 本文给出宿主从添加依赖到渲染 Chat UI 的最小完整链路。当前唯一主维护 UI 为 Compose（`kuiklychat-compose`）；Kuikly DSL（`kuiklychat-compat`）已暂时冻结，仅保留用于兼容存量宿主。参数级说明见 [chat-ui.md](chat-ui.md)，公开面基线见 [public-keep-set.md](public-keep-set.md)。
 
+## 速查决策表（给新宿主与 AI Agent）
+
+| 需求 | 唯一推荐做法（`1.5.0`） | 避坑说明 |
+|------|------------------------|----------|
+| 接入 Compose 聊天 / Agent UI | 仅依赖 `com.tencent.kuiklybase:kuiklychat-compose:1.5.0-2.1.21` | 自动传递 `kuiklychat-core` 与 `com.tencent.kuiklybase:markdown:0.4.5`，无需单独声明 |
+| 拍照 / 相册 / 文件附件选择 | 使用 `kuiklychat-compose` 内置 `ChatAttachmentPicker` + `AndroidChatAttachmentPickerRegistry` + `chatAttachmentPickerExternalModules()` + `ChatCallbacks.withAttachmentPicker()` | 无需再引入 `kuiklychat-ai`；Android `androidApp` 直接调用 `AndroidChatAttachmentPickerRegistry` 时在 `androidApp` 声明 `kuiklychat-compose` |
+| 覆盖特定消息行或自定义气泡 | 使用 `ChatSlots.messageRowContent(message, groupStatus, defaultRow)`，标准行调用 `defaultRow()`，自定义气泡读 `LocalChatMessageSelection.current` | 旧版 `slots.messageContent`、`ChatMessageBuilders`、`MessageRendererRegistry` 已废弃，仅作兼容 |
+| 仅定制气泡内文本 / Markdown | 使用 `ChatSlots.textPartContent(message, part, isMine)` | 保持默认气泡、对齐与手势壳不变 |
+| 渲染 Agent 过程组与过程记录 | 使用 `ChatSlots.agentProcess = ChatAgentProcessBinding(...)` | 原生一等公民渲染，自带独立 `LazyColumn` `contentType`，无需在 `messageRowContent` 手动按 `rowId` 分发 |
+
 ## 1. 添加依赖
 
-标准平台使用 `1.4.0-2.1.21`，鸿蒙使用 `1.4.0-2.0.21-KBA-010`。先按[宿主接入指南](host-integration.md#标准平台)配置 Maven 仓库和共享模块的 `commonMain` 依赖。
+标准平台使用 `1.5.0-2.1.21`，鸿蒙使用 `1.5.0-2.0.21-KBA-010`。先按[宿主接入指南](host-integration.md#标准平台)配置 Maven 仓库和共享模块的 `commonMain` 依赖。
 
 仅当同一个 Android 宿主同时使用 Compose 和已冻结的 Kuikly DSL 时，才在 Android 应用模块的 `build.gradle.kts` 排除重复的 Markdown 解析器。两套 UI 所需的 Markdown 构件由 ChatUI 传递，不需要额外添加。
 
@@ -66,7 +76,117 @@ ChatScreen(
 )
 ```
 
-`ChatScreen` 的两个重载分别对应无用户解析和 `ChatUserResolutionConfig`；后者要求 `cacheNamespace` 非空。自定义整条消息渲染时传入 `rendererRegistry`，默认行为由 `defaultChatRendererRegistry()` 提供。
+`ChatScreen` 的两个重载分别对应无用户解析和 `ChatUserResolutionConfig`；后者要求 `cacheNamespace` 非空。自定义消息行统一使用 `ChatSlots.messageRowContent(message, groupStatus, defaultRow)`（调用 `defaultRow()` 即可回退完整默认行或原生 Agent 过程组），文本局部定制使用 `ChatSlots.textPartContent`，自定义气泡可通过 `LocalChatMessageSelection.current` 复用内置长按菜单与段落选词面板；`slots.messageContent`、`ChatMessageBuilders` 与 `MessageRendererRegistry` 仅保留作兼容废弃路径。
+
+### 3.1 统一消息覆盖与原生 Agent 过程组绑定
+
+Agent 会话可直接通过 `ChatSlots.agentProcess`（`ChatAgentProcessBinding`）把 `AgentDisplayGroup` / `AgentCardRecord` 绑定到 `ChatScreen`，无需在 `messageRowContent` 中按 `rowId` 手动分支：
+
+```kotlin
+import com.tencent.kuiklybase.chat.compose.ui.ChatAgentProcessBinding
+import com.tencent.kuiklybase.chat.compose.ui.ChatScreen
+import com.tencent.kuiklybase.chat.compose.ui.ChatSlots
+
+ChatScreen(
+    controller = controller,
+    slots = ChatSlots(
+        agentProcess = ChatAgentProcessBinding(
+            groupForMessage = { msg -> groupsByRowId[msg.id] },
+            recordForMessage = { msg -> recordsByRowId[msg.id] },
+            foldStateProvider = { foldState },
+            timelineStateProvider = { timelineState },
+            onToggleGroup = { groupId, expanded -> toggleGroup(groupId, expanded) },
+            onCardAction = { action -> handleCardAction(action) },
+        ),
+        messageRowContent = { message, _, defaultRow ->
+            when {
+                isCustomCard(message) -> CustomCardRow(message)
+                else -> defaultRow() // 自动渲染原生 Agent 过程组或完整默认气泡行
+            }
+        },
+    ),
+)
+```
+
+### 3.2 内置跨端附件选择（无需引入 `kuiklychat-ai`）
+
+**Android 宿主**（`androidApp` 添加 `implementation("com.tencent.kuiklybase:kuiklychat-compose:1.5.0-2.1.21")`）：
+
+```kotlin
+import com.tencent.kuiklybase.chat.compose.platform.android.AndroidChatAttachmentPickerRegistry
+
+// Activity.onCreate（可传可选 wrapper 统一处理失败提示）
+AndroidChatAttachmentPickerRegistry.install(this) { base ->
+    MyToastWrappingPicker(this, base)
+}
+
+// Activity.onActivityResult
+if (!AndroidChatAttachmentPickerRegistry.dispatchActivityResult(requestCode, resultCode, data)) {
+    super.onActivityResult(requestCode, resultCode, data)
+}
+
+// Activity.onRequestPermissionsResult
+if (!AndroidChatAttachmentPickerRegistry.dispatchPermissionResult(requestCode, grantResults)) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+}
+
+// Activity.onDestroy
+AndroidChatAttachmentPickerRegistry.clear()
+```
+
+使用相机拍照时，在 `AndroidManifest.xml` 声明 `CAMERA` 权限和固定 authority 为 `${applicationId}.kuiklychat.fileprovider` 的 `FileProvider`：
+
+```xml
+<provider
+    android:name="androidx.core.content.FileProvider"
+    android:authorities="${applicationId}.kuiklychat.fileprovider"
+    android:exported="false"
+    android:grantUriPermissions="true">
+    <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/kuiklychat_camera_paths" />
+</provider>
+```
+
+**iOS / 鸿蒙宿主**：在 `Pager.createExternalModules()` 注册 `com.tencent.kuiklybase.chat.compose.ui.chatAttachmentPickerExternalModules()`（对接原生 `KRChatAttachmentPickerModule`）。
+
+**共享页面（`commonMain`）**：通过 `resolveChatAttachmentPicker(pager)` 与 `callbacks.withAttachmentPicker(picker)` 一行接入输入区 `+` 面板：
+
+```kotlin
+import com.tencent.kuiklybase.chat.compose.ui.ChatCallbacks
+import com.tencent.kuiklybase.chat.compose.ui.resolveChatAttachmentPicker
+import com.tencent.kuiklybase.chat.compose.ui.withAttachmentPicker
+
+val picker = remember(pagerId) {
+    resolveChatAttachmentPicker(runCatching { PagerManager.getPager(pagerId) }.getOrNull())
+}
+val callbacks = remember(picker) {
+    ChatCallbacks(onStopGeneration = { stopRun() }).withAttachmentPicker(picker, maxCount = 8)
+}
+```
+
+### 3.3 自定义气泡复用内置长按菜单与段落选词
+
+当宿主在 `ChatSlots.messageRowContent` 中自绘气泡时，开启 `ChatScreenConfig(enableMessageSelection = true)` 并读取 `LocalChatMessageSelection.current`，搭配 `ChatSelectableMessage` 即可复用内置手指锚定菜单、段落选词弹窗与复制提示：
+
+```kotlin
+import com.tencent.kuiklybase.chat.compose.ui.ChatSelectableMessage
+import com.tencent.kuiklybase.chat.compose.ui.LocalChatMessageSelection
+
+val selection = LocalChatMessageSelection.current
+ChatSelectableMessage(
+    message = message,
+    theme = theme,
+    isSelecting = selection?.selectingMessageId == message.id,
+    onLongPress = { msg, rect ->
+        selection?.showActionMenu(msg, rect.left, rect.top, rect.width, rect.height)
+    },
+    onSelectionReady = { handle -> selection?.onSelectionReady(message.id, handle) },
+    onSelectionCancel = { selection?.clearSelection() },
+) { interactionModifier ->
+    MyCustomBubbleBody(message = message, modifier = interactionModifier)
+}
+```
 
 `ChatScreenConfig.Default` 的 `composerBottomInsetDp` 为 `0f`；宿主自行处理系统底部安全区时才需要传入额外 inset。
 
@@ -96,7 +216,7 @@ Demo 不向底部输入区传 `pagerData.safeAreaInsets.bottom`；`ChatControlle
 
 ## 5. 富消息与附件
 
-消息正文是一组有序的 `MessagePart`。业务卡片可使用 `MessagePart.Custom` 和[自定义 Builder](chat-ui.md#message-model-9-variants--builders-dispatch)；SDK 的 Agent 卡片则使用 `MessagePart.AgentCardContent`。
+消息正文是一组有序的 `MessagePart`。自定义业务卡片推荐直接通过 `ChatSlots.messageRowContent` 分发渲染；Agent 过程组与过程记录通过 `ChatSlots.agentProcess` 绑定。
 
 ```kotlin
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage

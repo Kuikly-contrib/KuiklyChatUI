@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-17
+last_updated: 2026-12-29
 status: active
 owner: @kuikly-chat-team
 ---
@@ -31,7 +31,7 @@ ChatMessageSender → Flow<ChatStreamEvent> → ChatController → ChatScreen
 ```
 
 - 文本通过 `ChatStreamEvent.TextDelta` 增量更新；结构化卡片使用 `MessagePart.AgentCardContent`。
-- 流外接收的完整消息可通过 `upsertExternalMessage` 写入 Controller。自定义业务消息可通过 Builder 或 `MessageRendererRegistry` 渲染。
+- 流外接收的完整消息可通过 `upsertExternalMessage` 写入 Controller。Agent 过程组与过程记录通过 `ChatSlots.agentProcess`（`ChatAgentProcessBinding`）由 `ChatScreen` 原生渲染；自定义业务消息统一通过 `ChatSlots.messageRowContent(message, groupStatus, defaultRow)` 覆写或包装。
 - `kuiklychat-ai` 提供通用 LLM provider 和 SSE 解码；接入 AG-UI 时由宿主完成事件映射，见 [Agent 流式数据接入](../design/feature-agui-protocol.md)。
 
 ## 关键解耦点

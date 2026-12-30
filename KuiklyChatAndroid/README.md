@@ -24,7 +24,19 @@ moduleExport(KRChatByteCacheModule.MODULE_NAME) {
 
 Kotlin 侧还需在 `createExternalModules()` 合并 `chatByteCacheExternalModules()`。
 
-内置图标资源随 `kuiklychat-compose` / 伞形 `KuiklyChat` KMP AAR 的 `assets/common/` 自动合并，无需在宿主手抄 SVG。
+内置图标资源随 `kuiklychat-compose` KMP AAR 的 `assets/common/` 自动合并，无需在宿主手抄 SVG。
+
+## Android 原生附件选择器（内置于 `kuiklychat-compose`）
+
+相机 / 相册 / 文档选择器已下沉至 `kuiklychat-compose` 的 `androidMain`（`AndroidChatAttachmentPickerRegistry`），Android UI 宿主无需引入 `kuiklychat-ai`：
+
+1. 在 `androidApp/build.gradle.kts` 添加 `implementation("com.tencent.kuiklybase:kuiklychat-compose:<version>")`（或在共享模块以 `api(...)` 导出）。
+2. 在 `Activity` 生命周期绑定：
+   - `onCreate`：`AndroidChatAttachmentPickerRegistry.install(this)`（可传入可选 `wrapper` 拦截异常弹 Toast）
+   - `onActivityResult`：`AndroidChatAttachmentPickerRegistry.dispatchActivityResult(requestCode, resultCode, data)`
+   - `onRequestPermissionsResult`：`AndroidChatAttachmentPickerRegistry.dispatchPermissionResult(requestCode, grantResults)`
+   - `onDestroy`：`AndroidChatAttachmentPickerRegistry.clear()`
+3. 使用相机来源时，在 `AndroidManifest.xml` 声明 `CAMERA` 权限与 `FileProvider`（authority 固定为 `${applicationId}.kuiklychat.fileprovider`，指向缓存目录 `chat-camera/`）。
 
 ## 自定义图片加载
 

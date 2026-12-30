@@ -8,6 +8,10 @@ import com.tencent.kuiklybase.chat.compose.core.MessageGroupStatus
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 
 /** Optional custom renderer for a message or a custom message part. */
+@Deprecated(
+    message = "Use ChatSlots.messageRowContent (and ChatSlots.agentProcess for Agent process cards) instead.",
+    level = DeprecationLevel.WARNING,
+)
 public fun interface MessageRenderer {
     @Composable
     public fun Render(
@@ -18,8 +22,17 @@ public fun interface MessageRenderer {
     )
 }
 
+@Deprecated(
+    message = "Use ChatSlots.agentProcess / ChatSlots.messageRowContent instead.",
+    level = DeprecationLevel.WARNING,
+)
 public const val AGENT_CARD_RENDERER_KEY: String = "__agent_card__"
 
+@Suppress("DEPRECATION")
+@Deprecated(
+    message = "Use ChatSlots.messageRowContent (and ChatSlots.agentProcess for Agent process cards) instead.",
+    level = DeprecationLevel.WARNING,
+)
 public class MessageRendererRegistry(
     private val renderers: Map<String, MessageRenderer> = emptyMap(),
     private val fallbackRenderer: MessageRenderer? = null

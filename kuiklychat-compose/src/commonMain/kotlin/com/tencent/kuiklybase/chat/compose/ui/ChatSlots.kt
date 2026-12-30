@@ -32,11 +32,29 @@ public enum class ChatMessageLayoutStyle {
     AGENT_ASSISTANT,
 }
 
-/** Replaceable content slots for the Compose Chat UI. */
+/**
+ * Replaceable content slots for the Compose Chat UI.
+ *
+ * Recommended message override pattern:
+ * - Use [agentProcess] to bind native Agent process groups and standalone process records.
+ * - Use [messageRowContent] to override specific rows or wrap all rows while delegating standard
+ *   rows to `defaultRow()`, reading [LocalChatMessageSelection] when rendering custom bubbles.
+ * - Use [textPartContent] to customize Markdown/text rendering inside the built-in bubble.
+ */
 public data class ChatSlots(
     val emptyContent: (@Composable () -> Unit)? = null,
     val initialLoadingContent: (@Composable () -> Unit)? = null,
+    @Deprecated(
+        message = "Use messageRowContent(message, groupStatus, defaultRow) for unified row override with default fallback.",
+        level = DeprecationLevel.WARNING,
+    )
     val messageContent: (@Composable (ChatMessage, MessageGroupStatus) -> Unit)? = null,
+    /**
+     * Primary message row override and wrapper.
+     *
+     * Receives `(message, groupStatus, defaultRow)` where `defaultRow()` renders the complete
+     * default row (native [agentProcess] card, system notice, or full `ChatMessageRow` bubble).
+     */
     val messageRowContent: (
         @Composable (
             ChatMessage,
@@ -44,6 +62,8 @@ public data class ChatSlots(
             @Composable () -> Unit
         ) -> Unit
     )? = null,
+    /** First-class Agent process group & record renderer binding for [ChatScreen] / [ChatMessageList]. */
+    val agentProcess: ChatAgentProcessBinding? = null,
     val avatarContent: (@Composable (ChatUser, Dp) -> Unit)? = null,
     val timeAndStatusContent: (@Composable (ChatMessage, Boolean) -> Unit)? = null,
     val loadEarlierContent: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
@@ -236,6 +256,8 @@ public data class ChatScreenConfig(
     val composerInputEnabled: Boolean = true,
     /** Renders a subtle vertical gradient fade between the message list bottom and composer. */
     val showComposerTopFade: Boolean = true,
+    /** Overlays the composer directly above the full-bleed message list (ideal for Liquid Glass). */
+    val overlayComposer: Boolean = false,
     /** Suppresses the composer error banner when a failed outgoing bubble already displays that error. */
     val suppressErrorBannerWhenShownOnBubble: Boolean = true,
     /** Placement style for failed outgoing message recovery controls. */

@@ -16,6 +16,7 @@ internal fun ChatController.startRequest(userMessage: ChatMessage) {
     val token = ++requestToken
     activeAssistantId = null
     internalRequestActive = true
+    updateSendingState()
     var sawFirstToken = false
     var pendingMessageId: String? = null
     var pendingFormat: TextFormat = TextFormat.PLAIN
@@ -200,6 +201,7 @@ private fun ChatController.fail(message: String, code: String, error: ChatError 
     pendingUserMessageId = null
     _state.value = state.copy(
         isSending = externalStreamingMessageIdSet.isNotEmpty(),
+        isSubmitting = false,
         error = error,
     )
     emit(ChatEffect.ShowError(message))
@@ -207,7 +209,8 @@ private fun ChatController.fail(message: String, code: String, error: ChatError 
 
 internal fun ChatController.updateSendingState() {
     _state.value = state.copy(
-        isSending = internalRequestActive || externalStreamingMessageIdSet.isNotEmpty()
+        isSending = internalRequestActive || externalStreamingMessageIdSet.isNotEmpty(),
+        isSubmitting = internalRequestActive,
     )
 }
 

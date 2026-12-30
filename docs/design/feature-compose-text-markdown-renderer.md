@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-09
+last_updated: 2026-12-29
 status: implemented
 owner: @kuikly-chat-team
 ---
@@ -8,7 +8,7 @@ owner: @kuikly-chat-team
 
 ## Status: ✅ Implemented
 
-> 本文主体记录首期渲染设计。1.4.0 使用独立的 Compose Markdown 渲染依赖，已能展示图片；语法范围可参考[宣传站演示样例](../../demo-site/runtime/assets/markdown_full_syntax.md)。脚注和 Mermaid 不在当前演示范围内。
+> 本文主体记录首期渲染设计。1.5.0 通过 `api("com.tencent.kuiklybase:markdown:0.4.5")`（鸿蒙 `0.4.5-ohos`）传递独立的 Compose Markdown 渲染依赖，内置深浅色自适应主题、HTML 行内代码原样保留（`CHAT_MARKDOWN_ANNOTATOR`）、128 条/24K 字符有界 AST 缓存、跨端 `ChatPlatformDisableSelection` 兼容以及图片展示；语法范围可参考[宣传站演示样例](../../demo-site/runtime/assets/markdown_full_syntax.md)。脚注和 Mermaid 不在当前演示范围内。
 
 ## 目标
 将默认气泡内的 `MessagePart.Text` 升级为可配置的 part 级文本渲染，

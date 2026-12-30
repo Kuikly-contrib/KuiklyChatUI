@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-09
+last_updated: 2026-12-29
 status: implemented
 owner: @kuikly-chat-team
 ---
@@ -7,6 +7,8 @@ owner: @kuikly-chat-team
 # Feature: Compose Chat 消息行外壳（ChatMessageRow）
 
 ## Status: ✅ Implemented
+
+> **1.5.0 演进说明**：`ChatSlots.messageRowContent(message, groupStatus, defaultRow)` 已确立为 Compose Chat UI 的唯一主推荐消息行覆盖入口；`defaultRow()` 渲染完整的默认消息行（含原生 `ChatSlots.agentProcess` 卡片、系统通知或完整的 `ChatMessageRow` 气泡壳），自定义气泡可通过 `LocalChatMessageSelection` 复用内置长按菜单与段落选词面板。历史 `slots.messageContent`、`ChatMessageBuilders` 与 `MessageRendererRegistry` 标记为废弃兼容路径。
 
 ## 目标
 将当前扁平的 `DefaultChatMessageItem` 升级为独立的消息行组件，对齐 Flutter `ChatMessage` 外层容器（见 `flutter-chat-ui-components.md` §6.3），统一承载头像、昵称、气泡内容、时间与对齐策略。

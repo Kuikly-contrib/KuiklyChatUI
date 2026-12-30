@@ -27,6 +27,10 @@ public enum class LlmAttachmentSource {
  * 所以这里只定义契约；宿主可自行实现，也可使用平台集成包提供的默认实现
  * （Android `AndroidLlmPlatformRegistry`、iOS `KuiklyChatIOS` Module）。
  *
+ * 仅接入 Compose 聊天 UI（不依赖 `kuiklychat-ai`）的宿主请直接使用
+ * `kuiklychat-compose` 中的 `ChatAttachmentPicker` / `AndroidChatAttachmentPickerRegistry` /
+ * `chatAttachmentPickerExternalModules()`。
+ *
  * 未提供实现时（[LlmAttachmentPicker] 为 null），输入区不显示附件按钮，
  * 而不是显示一个点了没反应的按钮。
  */

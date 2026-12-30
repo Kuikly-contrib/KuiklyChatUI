@@ -41,7 +41,11 @@ internal fun ChatEffectHandler(
             when (effect) {
                 // Streaming updates follow the current sticky-bottom policy;
                 // only the explicit scroll button uses force=true.
-                ChatEffect.ScrollToBottom -> scrollState.scrollToBottom(force = false)
+                ChatEffect.ScrollToBottom -> {
+                    if (scrollState.isFollowingBottom) {
+                        scrollState.followToBottom()
+                    }
+                }
                 is ChatEffect.ScrollToMessage -> {
                     val index = controller.state.messages.indexOfFirst { it.id == effect.messageId && !it.isDeleted }
                     if (index >= 0) {

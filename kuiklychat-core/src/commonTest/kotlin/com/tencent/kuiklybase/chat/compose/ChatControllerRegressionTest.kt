@@ -21,6 +21,27 @@ import kotlin.test.assertTrue
 
 class ChatControllerRegressionTest {
     @Test
+    fun externalStreamingKeepsIsSubmittingFalseAndAllowsImmediateQueueSubmit() = runTest(StandardTestDispatcher()) {
+        val submittedTexts = mutableListOf<String>()
+        val sender = ChatMessageSender { msg ->
+            submittedTexts += msg.text
+            flow { emit(ChatStreamEvent.Completed) }
+        }
+        val controller = ChatController(ChatUser("user"), this, sender = sender)
+        controller.upsertExternalMessage(
+            ChatMessage("assistant-1", ChatUser("assistant"), listOf(MessagePart.Text("working")), MessageStatus.STREAMING),
+        )
+        assertTrue(controller.state.isSending)
+        assertFalse(controller.state.isSubmitting)
+
+        assertTrue(controller.sendText("queued follow-up"))
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("queued follow-up"), submittedTexts)
+        assertFalse(controller.state.isSubmitting)
+        assertTrue(controller.state.isSending)
+    }
+
+    @Test
     fun externalStreamingTerminalStateReleasesSendingLock() = runTest {
         val controller = ChatController(ChatUser("user"), backgroundScope)
         controller.upsertExternalMessage(

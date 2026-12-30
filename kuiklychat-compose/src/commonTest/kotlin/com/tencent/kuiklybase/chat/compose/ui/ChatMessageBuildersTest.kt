@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.tencent.kuiklybase.chat.compose.ui
 
 import com.tencent.kuiklybase.chat.compose.core.ChatMessage

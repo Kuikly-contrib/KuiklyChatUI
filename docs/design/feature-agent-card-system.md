@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-17
+last_updated: 2026-12-29
 status: active
 owner: @kuikly-chat-team
 ---
@@ -12,12 +12,12 @@ Status: ✅ Implemented
 
 ## 范围
 - `kuiklychat-core` 提供共享的 `AgentCard` 模型。
-- 宿主将卡片包装为 `MessagePart.AgentCardContent`，通过 `ChatController` 写入消息。`ChatScreen` 默认只显示卡片类型占位；要展示完整卡片，为 `AGENT_CARD_RENDERER_KEY` 注册 `MessageRenderer`，或在自定义消息插槽中渲染。
-- `kuiklychat-compose` 提供 `compose.agent` 下的运行态组件，例如 `AgentRunProcessGroupSection` 与 `AgentInteractionDock`。旧 Kuikly DSL 渲染仅作兼容。
+- `kuiklychat-compose` 提供 `compose.agent` 下的运行态组件（`AgentCompactRunProcessGroupSection`、`AgentRunProcessGroupSection`、`AgentSessionCard`、`AgentInteractionDock`、`AgentCommandPaletteSheet`、`AgentRunTimelineGrouper` 等）。
+- **推荐接入方式（1.5.0+）**：直接通过 `ChatSlots.agentProcess`（`ChatAgentProcessBinding`）把 `AgentDisplayGroup` 与单条 `AgentCardRecord` 绑定到 `ChatScreen` / `ChatMessageList` 作为原生一等公民渲染（分配独立 `LazyColumn` `contentType`：`"agent_process_group"` / `"agent_process_record"`，支持可选 `headerContent`、`activityIcon`、`compactStyle`）。
 
 ## 自定义业务卡片
 
-业务数据可以放在 `MessagePart.Custom` 中，通过 `ChatMessageBuilders.customMessageBuilder` 渲染。走 Builder 时，应为此类消息避开整条消息的 fallback renderer，例如传 `MessageRendererRegistry.Empty`。新增 SDK 卡片使用共享模型，并只在当前维护的 Compose UI 中添加渲染。
+业务卡片统一通过 `ChatSlots.messageRowContent(message, groupStatus, defaultRow)` 按消息 ID、metadata 或 `MessagePart.Custom` 分发渲染；普通消息与原生 Agent 过程组直接调用 `defaultRow()` 透传即可。旧版 `ChatMessageBuilders.customMessageBuilder` 与 `MessageRendererRegistry` 仅保留作兼容废弃路径，不再用于新接入。新增 SDK 卡片使用共享模型，并只在当前维护的 Compose UI 中添加渲染。
 
 ## 列表展开与渲染约束
 
@@ -33,4 +33,4 @@ Status: ✅ Implemented
 
 ## 相关
 
-[Agent 流式数据接入](feature-agui-protocol.md) · [消息渲染 API](../api/chat-ui.md#message-model-9-variants--builders-dispatch)。
+[Agent 流式数据接入](feature-agui-protocol.md) · [消息覆盖与 Agent 过程组绑定 API](../api/chat-ui.md#message-overrides-agent-process-binding--attachment-picker-recommended-pattern)。

@@ -89,7 +89,7 @@ public fun AgentInteractionDock(
                 .fillMaxWidth()
                 .clip(cardShape)
                 .background(cardSurface, cardShape)
-                .chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = true, enable = enableLiquidGlass)
+                .chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = false, enable = enableLiquidGlass)
                 .border(1.dp, borderColor, cardShape)
                 .clickable(enabled = minimized) { onToggleMinimize() },
         ) {

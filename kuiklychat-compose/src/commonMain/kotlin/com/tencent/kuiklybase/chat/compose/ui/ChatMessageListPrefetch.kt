@@ -138,6 +138,8 @@ internal fun Modifier.chatMessageListPointerObserver(
     onDismissKeyboard: () -> Unit,
     onTopPullLoadEarlier: () -> Unit,
     onUserDrag: () -> Unit = {},
+    onTouchActiveChanged: (Boolean) -> Unit = {},
+    onUserDragDirection: (awayFromBottom: Boolean) -> Unit = {},
 ): Modifier {
     val latestTracker by rememberUpdatedState(tracker)
     val latestThresholdPx by rememberUpdatedState(loadEarlierThresholdPx.coerceAtLeast(0))
@@ -145,13 +147,17 @@ internal fun Modifier.chatMessageListPointerObserver(
     val latestDismissKeyboard by rememberUpdatedState(onDismissKeyboard)
     val latestTopPullLoad by rememberUpdatedState(onTopPullLoadEarlier)
     val latestUserDrag by rememberUpdatedState(onUserDrag)
+    val latestTouchActiveChanged by rememberUpdatedState(onTouchActiveChanged)
+    val latestUserDragDirection by rememberUpdatedState(onUserDragDirection)
     val density = LocalDensity.current.density.coerceAtLeast(1f)
     val triggerDistancePx = CHAT_TOP_PULL_GESTURE_DP * density
+    val dragSlopPx = 8f * density
     return pointerInput(listState, triggerDistancePx) {
         val gestureTracker = TopPullGestureTracker()
         awaitPointerEventScope {
             var activeId: PointerId? = null
             var downPos = Offset.Zero
+            var lastDirectionAnchorY = 0f
             var sawRealDown = false
             var reportedDrag = false
             fun finishGesture() {
@@ -161,6 +167,7 @@ internal fun Modifier.chatMessageListPointerObserver(
                     reportedDrag = false
                     gestureTracker.reset()
                     latestTracker.onTouchEnd()
+                    latestTouchActiveChanged(false)
                 }
             }
             try {
@@ -179,13 +186,27 @@ internal fun Modifier.chatMessageListPointerObserver(
                             finishGesture()
                             activeId = change.id
                             downPos = change.position
+                            lastDirectionAnchorY = change.position.y
                             sawRealDown = !change.previousPressed
                             reportedDrag = false
                             gestureTracker.reset()
                             latestTracker.onTouchDown()
-                        } else if (!reportedDrag && kotlin.math.abs(change.position.y - downPos.y) > 24f) {
-                            reportedDrag = true
-                            latestUserDrag()
+                            latestTouchActiveChanged(true)
+                        } else {
+                            if (!reportedDrag && kotlin.math.abs(change.position.y - downPos.y) > dragSlopPx) {
+                                reportedDrag = true
+                                latestUserDrag()
+                            }
+                            val stepDy = change.position.y - lastDirectionAnchorY
+                            if (stepDy > dragSlopPx) {
+                                // Finger moves down -> pulling older content into view (scrolling away from bottom).
+                                lastDirectionAnchorY = change.position.y
+                                latestUserDragDirection(true)
+                            } else if (stepDy < -dragSlopPx) {
+                                // Finger moves up -> scrolling down toward the bottom.
+                                lastDirectionAnchorY = change.position.y
+                                latestUserDragDirection(false)
+                            }
                         }
                         if (gestureTracker.onPointerSample(
                                 x = change.position.x,

@@ -14,6 +14,11 @@ import com.tencent.kuiklybase.chat.compose.core.ChatMessage
 import com.tencent.kuiklybase.chat.compose.core.ChatTheme
 import com.tencent.kuiklybase.chat.compose.core.MessagePart
 
+@Suppress("DEPRECATION")
+@Deprecated(
+    message = "Use ChatSlots.messageRowContent instead of MessageRendererRegistry.",
+    level = DeprecationLevel.WARNING,
+)
 public fun unknownCustomRenderer(): MessageRenderer = MessageRenderer { message, _, theme, modifier ->
     UnknownCustomMessage(message, theme, modifier)
 }

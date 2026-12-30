@@ -29,7 +29,7 @@ kotlin {
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyOhosVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyOhosVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyOhosVersion()}")
-                implementation("com.tencent.kuiklybase:markdown:0.4.5-ohos")
+                api("com.tencent.kuiklybase:markdown:0.4.5-ohos")
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0-KBA-002")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1-KBA-003")
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0-RC.2-KBA-003")
@@ -45,6 +45,10 @@ kotlin {
         }
         val androidMain by getting {
             dependsOn(standardMain)
+            dependencies {
+                implementation("com.tencent.kuikly-open:core-render-android:${Version.getKuiklyOhosVersion()}")
+                implementation("androidx.core:core-ktx:1.12.0")
+            }
         }
         val iosX64Main by getting
         val iosArm64Main by getting

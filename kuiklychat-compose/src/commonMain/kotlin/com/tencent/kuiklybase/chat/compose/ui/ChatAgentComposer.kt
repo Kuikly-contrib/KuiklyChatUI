@@ -84,11 +84,14 @@ public fun ChatAgentComposer(
     val state = controller.collectChatState()
     val input = state.draftText
     val pendingAttachments = state.draftAttachments
-    val isSending = state.isSending
-    val inputEnabled = !isSending && config.composerInputEnabled
-    val isGenerating = config.isExternalGenerating || isSending
+    val isSubmitting = state.isSubmitting
+    val isGenerating = config.isExternalGenerating || state.isSending
+    // Keep typing, attachments, and toolbar controls responsive while Agent output streams;
+    // only explicit composerInputEnabled=false locks the composer and dismisses the keyboard.
+    val inputEnabled = config.composerInputEnabled
     val canSend = (input.isNotBlank() || pendingAttachments.isNotEmpty()) &&
         inputEnabled &&
+        !isSubmitting &&
         config.composerAllowSubmit
     val rawError = state.error
     val errorAlreadyOnBubble = rawError != null && config.suppressErrorBannerWhenShownOnBubble &&
@@ -111,8 +114,8 @@ public fun ChatAgentComposer(
         onKeyboardHeightChange(height)
     }
 
-    LaunchedEffect(isSending, config.composerInputEnabled) {
-        if (isSending || !config.composerInputEnabled) {
+    LaunchedEffect(config.composerInputEnabled) {
+        if (!config.composerInputEnabled) {
             keyboardController?.hide()
             focusManager.clearFocus()
             notifyKeyboardHeight(0f)
@@ -122,7 +125,7 @@ public fun ChatAgentComposer(
 
     fun submitDraft() {
         val trimmed = input.trim()
-        if (!config.composerAllowSubmit || !inputEnabled) return
+        if (!config.composerAllowSubmit || !inputEnabled || isSubmitting) return
         if (trimmed.isEmpty() && pendingAttachments.isEmpty()) return
         if (controller.sendMessage(trimmed, pendingAttachments)) {
             controller.clearDraft()
@@ -191,7 +194,7 @@ public fun ChatAgentComposer(
         keyboardController?.show()
     }
     val placeholderText = resolveAgentComposerPlaceholder(
-        isSending = isSending,
+        isSending = isSubmitting,
         config = config,
         strings = strings,
     )
@@ -230,7 +233,7 @@ public fun ChatAgentComposer(
                 .clip(AGENT_CARD_SHAPE)
                 .background(cardSurface, AGENT_CARD_SHAPE)
                 .then(if (glassEnabled) Modifier else Modifier.border(1.dp, Color(theme.borderColor), AGENT_CARD_SHAPE))
-                .chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = true, enable = glassEnabled)
+                .chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = false, enable = glassEnabled)
                 .clickable(
                     interactionSource = capsuleInteraction,
                     indication = null,
@@ -314,7 +317,7 @@ public fun ChatAgentComposer(
                 isPickingAttachment = isPickingAttachment,
                 canSend = canSend,
                 isGenerating = isGenerating,
-                isSending = isSending,
+                isSending = isSubmitting,
                 theme = theme,
                 strings = strings,
                 slots = slots,

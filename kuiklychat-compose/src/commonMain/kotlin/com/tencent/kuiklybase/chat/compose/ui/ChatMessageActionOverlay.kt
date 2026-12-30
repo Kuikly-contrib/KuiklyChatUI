@@ -33,7 +33,6 @@ import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
 import com.tencent.kuikly.compose.material3.Text
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
-import com.tencent.kuikly.compose.ui.draw.alpha
 import com.tencent.kuikly.compose.ui.draw.clip
 import com.tencent.kuikly.compose.ui.draw.scale
 import com.tencent.kuikly.compose.ui.draw.shadow
@@ -45,6 +44,9 @@ import com.tencent.kuikly.compose.ui.graphics.Path
 import com.tencent.kuikly.compose.ui.graphics.StrokeCap
 import com.tencent.kuikly.compose.ui.graphics.StrokeJoin
 import com.tencent.kuikly.compose.ui.graphics.drawscope.Stroke
+import com.tencent.kuikly.compose.ui.graphics.graphicsLayer
+import com.tencent.kuikly.compose.ui.input.pointer.PointerEventPass
+import com.tencent.kuikly.compose.ui.input.pointer.pointerInput
 import com.tencent.kuikly.compose.ui.platform.LocalDensity
 import com.tencent.kuikly.compose.ui.text.font.FontWeight
 import com.tencent.kuikly.compose.ui.unit.dp
@@ -181,20 +183,22 @@ public fun ChatMessageActionMenuOverlay(
                     onClick = { onCopyAll(it.text) },
                 ),
             )
-            add(
-                ChatMessageActionItem(
-                    id = "select",
-                    label = selectTextLabel,
-                    icon = { c -> ChatSelectTextMenuIcon(c, Modifier.size(16.dp)) },
-                    onClick = onSelectText,
-                ),
-            )
+            if (selectTextLabel.isNotBlank()) {
+                add(
+                    ChatMessageActionItem(
+                        id = "select",
+                        label = selectTextLabel,
+                        icon = { c -> ChatSelectTextMenuIcon(c, Modifier.size(16.dp)) },
+                        onClick = onSelectText,
+                    ),
+                )
+            }
             addAll(extraActions)
         }
     }
 
-    val menuWidthDp = 156f
-    val menuHeightDp = actions.size * 47f + (actions.size - 1) * 0.5f
+    val menuWidthDp = if (actions.size == 1 && extraActions.isEmpty()) 104f else 156f
+    val menuHeightDp = actions.size * 44f + (actions.size - 1) * 0.5f + 2f
     val fingerXDp = target.touchXPx / density
     val fingerYDp = target.touchYPx / density
     val minTopDp = topSafeInsetDp.coerceAtLeast(0f) + 12f
@@ -208,9 +212,39 @@ public fun ChatMessageActionMenuOverlay(
         (fingerYDp + 18f).coerceIn(minTopDp, maxMenuTopDp)
     }
 
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .pointerInput(visible) {
+                if (!visible) return@pointerInput
+                val touchSlopSq = viewConfiguration.touchSlop * viewConfiguration.touchSlop
+                awaitPointerEventScope {
+                    var downX = 0f
+                    var downY = 0f
+                    var active = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.pressed) {
+                            if (!active) {
+                                downX = change.position.x
+                                downY = change.position.y
+                                active = true
+                            } else {
+                                val dx = change.position.x - downX
+                                val dy = change.position.y - downY
+                                if (dx * dx + dy * dy > touchSlopSq) {
+                                    currentOnDismiss()
+                                    active = false
+                                }
+                            }
+                        } else {
+                            active = false
+                        }
+                    }
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -220,38 +254,53 @@ public fun ChatMessageActionMenuOverlay(
     ) {
         val cardShape = RoundedCornerShape(14.dp)
         val glassEnabled = enableLiquidGlass && isChatLiquidGlassSupported()
-        Column(
+        // Keep alpha & scale on an outer wrapper Box so iOS 26 KRVisualEffectView animates in sync
+        // with the menu content during both open and close transitions.
+        Box(
             modifier = Modifier
                 .offset(x = menuX.dp, y = menuY.dp)
                 .width(menuWidthDp.dp)
-                .alpha(presence)
-                .scale(0.92f + 0.08f * presence)
-                .shadow(10.dp, cardShape)
-                .clip(cardShape)
-                .background(if (glassEnabled) Color.Transparent else Color(theme.composerColor))
-                .chatLiquidGlass(style = LiquidGlassStyle.REGULAR, interactive = false, enable = glassEnabled)
-                .border(1.dp, lineColor, cardShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+                .graphicsLayer {
+                    val s = 0.92f + 0.08f * presence
+                    alpha = presence
+                    scaleX = s
+                    scaleY = s
+                },
         ) {
-            actions.forEachIndexed { index, item ->
-                if (index > 0) {
-                    Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(lineColor))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(10.dp, cardShape)
+                    .clip(cardShape)
+                    .background(if (glassEnabled) Color.Transparent else Color(theme.composerColor), cardShape)
+                    .chatLiquidGlass(
+                        style = LiquidGlassStyle.REGULAR,
+                        interactive = false,
+                        enable = glassEnabled,
+                    )
+                    .border(1.dp, lineColor, cardShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                actions.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(lineColor))
+                    }
+                    val rowColor = if (item.destructive) Color(theme.errorColor) else inkColor
+                    ActionMenuRow(
+                        label = item.label,
+                        inkColor = rowColor,
+                        pressedBg = Color(theme.surfaceMutedColor),
+                        icon = { item.icon?.invoke(rowColor) },
+                        onClick = {
+                            item.onClick(target)
+                            onDismiss()
+                        },
+                    )
                 }
-                val rowColor = if (item.destructive) Color(theme.errorColor) else inkColor
-                ActionMenuRow(
-                    label = item.label,
-                    inkColor = rowColor,
-                    pressedBg = Color(theme.surfaceMutedColor),
-                    icon = { item.icon?.invoke(rowColor) },
-                    onClick = {
-                        onDismiss()
-                        item.onClick(target)
-                    },
-                )
             }
         }
     }
@@ -274,11 +323,11 @@ private fun ActionMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(47.dp)
+            .height(44.dp)
             .scale(pressScale)
             .background(if (pressed) pressedBg else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()

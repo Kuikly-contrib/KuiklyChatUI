@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable
@@ -11,9 +13,15 @@ import com.tencent.kuiklybase.chat.compose.core.QuotedPreview
 import com.tencent.kuiklybase.chat.compose.markdown.ChatMarkdownBlockRenderer
 
 /**
- * Structured message-level slots (aligning with Flutter Builders + ChatMessage wrapper slots).
+ * Structured message-level slots.
+ *
+ * Prefer [messageRowContent], [agentProcess], and [textPartContent] for message customization.
  */
 public data class ChatMessageSlots(
+    @Deprecated(
+        message = "Use messageRowContent(message, groupStatus, defaultRow) instead.",
+        level = DeprecationLevel.WARNING,
+    )
     val messageContent: (@Composable (ChatMessage, MessageGroupStatus) -> Unit)? = null,
     val messageRowContent: (
         @Composable (
@@ -22,6 +30,7 @@ public data class ChatMessageSlots(
             @Composable () -> Unit,
         ) -> Unit
     )? = null,
+    val agentProcess: ChatAgentProcessBinding? = null,
     val avatarContent: (@Composable (ChatUser, Dp) -> Unit)? = null,
     val timeAndStatusContent: (@Composable (ChatMessage, Boolean) -> Unit)? = null,
     val systemMessageContent: (@Composable (ChatMessage, MessagePart.SystemNotice) -> Unit)? = null,
@@ -72,7 +81,10 @@ public data class ChatMessageSlots(
             onClick: () -> Unit,
         ) -> Unit
     )? = null,
-    /** Flyer-style per-type message builders; defaults to [ChatMessageBuilders.Empty]. */
+    @Deprecated(
+        message = "Prefer ChatSlots.messageRowContent / textPartContent / attachmentContent / systemMessageContent.",
+        level = DeprecationLevel.WARNING,
+    )
     val builders: ChatMessageBuilders = ChatMessageBuilders.Empty,
 )
 
@@ -118,6 +130,7 @@ public data class ChatListSlots(
     val floatingOverlayContent: (@Composable () -> Unit)? = null,
 )
 
+@Suppress("DEPRECATION")
 internal fun ChatSlots.resolved(): ChatSlots = copy(
     emptyContent = list.emptyContent ?: emptyContent,
     initialLoadingContent = list.initialLoadingContent ?: initialLoadingContent,
@@ -128,6 +141,7 @@ internal fun ChatSlots.resolved(): ChatSlots = copy(
     floatingOverlayContent = list.floatingOverlayContent ?: floatingOverlayContent,
     messageContent = message.messageContent ?: messageContent,
     messageRowContent = message.messageRowContent ?: messageRowContent,
+    agentProcess = message.agentProcess ?: agentProcess,
     avatarContent = message.avatarContent ?: avatarContent,
     timeAndStatusContent = message.timeAndStatusContent ?: timeAndStatusContent,
     systemMessageContent = message.systemMessageContent ?: systemMessageContent,

@@ -364,21 +364,17 @@ internal fun DefaultChatMessageRow(
         )
     }
 
-    if (slots.messageRowContent != null) {
-        slots.messageRowContent.invoke(message, groupStatus, rowContent)
-    } else {
-        ChatMessageRow(
-            message = message,
-            groupStatus = groupStatus,
-            controller = controller,
-            theme = theme,
-            strings = strings,
-            config = config,
-            slots = slots,
-            callbacks = callbacks,
-            mediaRuntime = mediaRuntime,
-            content = rowContent,
-            reserveSenderNameSpace = reserveSenderNameSpace,
-        )
-    }
+    ChatMessageRow(
+        message = message,
+        groupStatus = groupStatus,
+        controller = controller,
+        theme = theme,
+        strings = strings,
+        config = config,
+        slots = slots,
+        callbacks = callbacks,
+        mediaRuntime = mediaRuntime,
+        content = rowContent,
+        reserveSenderNameSpace = reserveSenderNameSpace,
+    )
 }

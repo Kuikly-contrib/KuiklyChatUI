@@ -41,7 +41,7 @@ kotlin {
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
-                implementation("com.tencent.kuiklybase:markdown:0.4.5")
+                api("com.tencent.kuiklybase:markdown:0.4.5")
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0-RC.2-KBA-003")
@@ -52,6 +52,10 @@ kotlin {
         }
         val androidMain by getting {
             dependsOn(standardMain)
+            dependencies {
+                implementation("com.tencent.kuikly-open:core-render-android:${Version.getKuiklyVersion()}")
+                implementation("androidx.core:core-ktx:1.12.0")
+            }
         }
         val jsMain by getting {
             dependsOn(standardMain)

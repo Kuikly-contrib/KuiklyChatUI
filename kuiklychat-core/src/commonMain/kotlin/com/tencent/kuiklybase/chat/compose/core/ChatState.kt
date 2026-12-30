@@ -12,6 +12,8 @@ public data class ChatState(
     val isLoadingEarlier: Boolean = false,
     val hasMoreEarlier: Boolean = false,
     val isSending: Boolean = false,
+    /** True only while a local [ChatMessageSender] submission is actively in-flight (excludes external streaming replies). */
+    val isSubmitting: Boolean = false,
     val error: ChatError? = null,
     val unreadCount: Int = 0,
     val lastMessageId: String? = null,

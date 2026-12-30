@@ -1,3 +1,4 @@
+@file:Suppress("DEPRECATION")
 package com.tencent.kuiklybase.chat.compose.ui
 
 import androidx.compose.runtime.Composable

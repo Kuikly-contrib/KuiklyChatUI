@@ -10,6 +10,8 @@ public enum class ChatTextSelectionMode {
     BLOCK_PICKER_SHEET,
     /** Uses native handles for short messages and the block picker sheet for long or multi-block replies. */
     AUTO,
+    /** Disables partial text selection; long-press menu offers copy (and custom actions) only. */
+    DISABLED,
 }
 
 /** Layout placement for failed outgoing message recovery controls. */

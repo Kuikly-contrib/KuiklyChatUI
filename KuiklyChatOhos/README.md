@@ -22,9 +22,12 @@ map.set(KRChatByteCacheModule.MODULE_NAME, () => new KRChatByteCacheModule());
 map.set(KRChatAttachmentPickerModule.MODULE_NAME, () => new KRChatAttachmentPickerModule());
 ```
 
-3. Kotlin 侧在 `createExternalModules()` 合并：
+3. Kotlin 侧在 `createExternalModules()` 合并（无需依赖 `kuiklychat-ai`）：
 
 ```kotlin
+import com.tencent.kuiklybase.chat.compose.core.chatByteCacheExternalModules
+import com.tencent.kuiklybase.chat.compose.ui.chatAttachmentPickerExternalModules
+
 modules.putAll(chatByteCacheExternalModules())
 modules.putAll(chatAttachmentPickerExternalModules())
 ```
@@ -46,5 +49,5 @@ bash scripts/sync-kuikly-chat-ohos-assets.sh
 | 能力 | Android | iOS | HarmonyOS |
 |------|---------|-----|-----------|
 | 字节缓存 | `KuiklyChatAndroid` | `KuiklyChatIOS` | `KuiklyChatOhos` |
-| 附件选择 | `AndroidLlmAttachmentPicker` | `KRChatAttachmentPickerModule` | `KRChatAttachmentPickerModule` |
+| 附件选择 | `AndroidChatAttachmentPickerRegistry`（`kuiklychat-compose`） | `KRChatAttachmentPickerModule` | `KRChatAttachmentPickerModule` |
 | 图标资源 | AAR assets 自动合并 | Pod `Resources/common` | `resfile/common` 手动同步 |

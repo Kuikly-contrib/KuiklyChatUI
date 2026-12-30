@@ -218,6 +218,7 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun groupedBubbleShape(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/BubbleShape.kt::public fun messageRowTopPadding(groupStatus: MessageGroupStatus): Dp =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAgentComposer.kt::public fun ChatAgentComposer(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAgentProcessBinding.kt::public data class ChatAgentProcessBinding(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public const val CHAT_AI_CITATIONS_METADATA_KEY: String = "ai.citations"
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public const val CHAT_AI_FEEDBACK_METADATA_KEY: String = "ai.feedback"
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAiReplyComponents.kt::public data class ChatAiActions(
@@ -229,7 +230,20 @@ kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun chatAttachmentExtensionLabel(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun isChatImageAttachment(part: MessagePart.Attachment): Boolean {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstrip.kt::public fun resolveChatAttachmentImageSource(part: MessagePart.Attachment): String {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstripParts.kt::public data class ChatAttachmentUploadState(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentFilmstripParts.kt::public enum class ChatAttachmentUploadStage {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public data class ChatPickedAttachment(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public enum class ChatAttachmentKind {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public enum class ChatAttachmentSource {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public fun ChatAttachmentCommandTile.toAttachmentSource(): ChatAttachmentSource = when (this) {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public fun ChatAttachmentPicker.supportedCommandTiles(): List<ChatAttachmentCommandTile> = buildList {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public fun ChatCallbacks.withAttachmentPicker(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public interface ChatAttachmentPicker {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPicker.kt::public object ChatAttachmentPickerRegistry {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerIntegration.kt::public data class ChatAttachmentPickerIntegration(
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerModule.kt::public fun chatAttachmentPickerExternalModules(): Map<String, Module> =
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerModule.kt::public fun createChatAttachmentPicker(pager: IPager): ChatAttachmentPicker? {
+kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAttachmentPickerModule.kt::public fun resolveChatAttachmentPicker(pager: IPager?): ChatAttachmentPicker? =
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun avatarInitial(user: ChatUser): String {
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldReserveAvatarSpace(
 kuiklychat-compose/src/commonMain/kotlin/com/tencent/kuiklybase/chat/compose/ui/ChatAvatar.kt::public fun shouldShowAvatar(
